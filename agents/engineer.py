@@ -143,12 +143,10 @@ Provide your technical assessment now.
         return {"status": status, "notes": notes}
 
     except Exception as e:
-        error_detail = str(e)[:200]
-        print(f"   [Engineer] ❌ Error: {error_detail}")
+        print(f"   [Engineer] ❌ Error: {str(e)[:200]}")
         return {
             "status": "Flagged",
-            "notes": f"Engineer evaluation encountered an error: {error_detail}. "
-                     f"Manual technical review recommended for {vendor_proposal.get('vendor_name', 'this vendor')}."
+            "notes": "The technical evaluation encountered an AI system limitation. A manual engineering review is recommended to securely evaluate this vendor's technical capabilities."
         }
 
 

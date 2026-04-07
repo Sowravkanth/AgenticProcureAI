@@ -22,7 +22,7 @@ def safe_llm_call(func, max_retries=5):
     Wraps an LLM call with exponential backoff retry logic.
     Handles 429 (rate limit), 503 (service unavailable), and timeout errors.
     """
-    delays = [2, 5, 10, 20, 30]
+    delays = [5, 10, 20, 30, 60]
 
     for attempt in range(max_retries):
         try:

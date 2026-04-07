@@ -137,12 +137,10 @@ Assess compliance status now.
         return {"status": status, "notes": notes}
 
     except Exception as e:
-        error_detail = str(e)[:200]
-        print(f"   [Compliance] ❌ Error: {error_detail}")
+        print(f"   [Compliance] ❌ Error: {str(e)[:200]}")
         return {
             "status": "Flagged",
-            "notes": f"Compliance evaluation encountered an error: {error_detail}. "
-                     f"Manual compliance review recommended for {vendor_proposal.get('vendor_name', 'this vendor')}."
+            "notes": "The compliance audit was paused due to a system limitation. A manual policy review is required to verify this vendor's certifications."
         }
 
 

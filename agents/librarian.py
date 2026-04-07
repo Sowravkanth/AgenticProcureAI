@@ -76,6 +76,15 @@ def parse_requirements(raw_text: str) -> dict:
     try:
         print("   -> [Librarian] Parsing requirements...")
         result = _invoke_and_parse_json(llm, messages)
+        
+        # Post-parse validation & heuristic
+        if not result or not result.get("project_name") or result.get("project_name") == "Unknown":
+            words = raw_text.split()[:50]
+            for i, word in enumerate(words):
+                if word.upper() == "PROJECT" and i + 2 < len(words):
+                    result["project_name"] = " ".join(words[i+1:i+4])
+                    break
+                    
         if result:
             print(f"   -> [Librarian] ✓ Parsed: {result.get('project_name', 'Unknown')}, "
                   f"{len(result.get('required_materials', []))} materials, "

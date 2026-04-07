@@ -117,6 +117,7 @@ def _evaluate_single_vendor(state: EvaluationState, vendor_name: str,
     # Step 3: Engineer technical audit
     state.current_step = "engineering"
     _log(state, f"⚙️ Engineer running technical assessment for {vendor_name}...")
+    time.sleep(2.5)
     eng = run_engineer(proposal, state.requirements)
     _log(state, f"Engineer: {eng['status']} — {eng['notes'][:150]}",
          level="success" if eng["status"] == "Pass" else "warning",
@@ -125,6 +126,7 @@ def _evaluate_single_vendor(state: EvaluationState, vendor_name: str,
     # Step 4: Compliance audit
     state.current_step = "compliance"
     _log(state, f"📋 Compliance Officer checking certifications for {vendor_name}...")
+    time.sleep(2.5)
     comp = run_compliance(proposal, state.requirements)
     _log(state, f"Compliance: {comp['status']} — {comp['notes'][:150]}",
          level="success" if comp["status"] == "Pass" else "warning",
@@ -133,6 +135,7 @@ def _evaluate_single_vendor(state: EvaluationState, vendor_name: str,
     # Step 5: Score
     state.current_step = "scoring"
     _log(state, f"📊 Scorer evaluating {vendor_name}...")
+    time.sleep(2.5)
     score = run_scorer(
         vendor_proposal=proposal,
         company_requirements=state.requirements,
@@ -145,6 +148,7 @@ def _evaluate_single_vendor(state: EvaluationState, vendor_name: str,
     # Step 6: Negotiation strategy
     state.current_step = "negotiating"
     _log(state, f"🤝 Negotiator drafting counter-offer strategy for {vendor_name}...")
+    time.sleep(2.5) # Prevent rate limits
     strategy = run_negotiator(proposal, state.requirements, eng, comp, score)
     score["negotiation_strategy"] = strategy
 
