@@ -91,14 +91,25 @@ def parse_requirements(raw_text: str) -> dict:
             found = []
             for word in keywords:
                 if word in text_upper:
-                    # Simple heuristic: find numbers near keywords
-                    pattern = r'(\d+,?\d*)\s*(?:UNITS|PCS)?\s*' + word
-                    match = re.search(pattern, text_upper)
+                    # Look for number either BEFORE or AFTER the keyword
+                    # Case 1: 1000 ESP32
+                    pattern_before = r'(\d+,?\d*)\s*(?:UNITS|PCS)?\s*' + word
+                    # Case 2: ESP32 ... 1000
+                    pattern_after = word + r'.*?(\d+,?\d*)\s*(?:UNITS|PCS|QUANTITY|QTY)?'
+                    
+                    match_b = re.search(pattern_before, text_upper)
+                    match_a = re.search(pattern_after, text_upper)
+                    
                     qty = 0
-                    if match:
-                        qty_str = match.group(1).replace(",", "")
+                    if match_b:
+                        qty_str = match_b.group(1).replace(",", "")
                         try: qty = float(qty_str)
                         except: qty = 0
+                    elif match_a:
+                        qty_str = match_a.group(1).replace(",", "")
+                        try: qty = float(qty_str)
+                        except: qty = 0
+                        
                     found.append({"material": word.capitalize(), "grade": "Extracted", "quantity_tons": qty})
             
             if found and isinstance(result, dict):
