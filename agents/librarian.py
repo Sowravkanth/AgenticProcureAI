@@ -20,11 +20,11 @@ def _get_llm():
     )
 
 
-def _invoke_and_parse_json(llm, messages: list) -> dict:
+def _invoke_and_parse_json(messages: list) -> dict:
     """Invoke LLM and parse the response as JSON with robust error handling."""
     time.sleep(0.5)  # minimal rate-limit guard
 
-    response = safe_llm_call(lambda: llm.invoke(messages))
+    response = safe_llm_call(lambda: _get_llm().invoke(messages))
     content = extract_content_string(response)
     content = clean_json_string(content)
 
@@ -78,7 +78,7 @@ def parse_requirements(raw_text: str) -> dict:
 
     try:
         print("   -> [Librarian] Parsing requirements...")
-        result = _invoke_and_parse_json(llm, messages)
+        result = _invoke_and_parse_json(messages)
 
         # ─── MATERIAL SAFETY NET ───
         # If AI failed to find materials, let's use a regex fallback
@@ -178,7 +178,7 @@ OUTPUT FORMAT (RAW JSON ONLY):
 
     try:
         print("   -> [Librarian] Parsing vendor proposal...")
-        result = _invoke_and_parse_json(llm, messages)
+        result = _invoke_and_parse_json(messages)
 
         # Validate offered_materials
         materials = result.get("offered_materials") or []

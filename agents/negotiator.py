@@ -4,7 +4,7 @@ from langchain_core.prompts import ChatPromptTemplate  # type: ignore
 from langchain_google_genai import ChatGoogleGenerativeAI  # type: ignore
 from tools.llm_utils import (
     safe_llm_call, extract_content_string, clean_json_string,
-    REASONING_MODEL, get_api_key
+    get_active_model, get_api_key
 )
 
 
@@ -16,13 +16,14 @@ def run_negotiator(vendor_proposal: dict, company_requirements: dict,
     Identifies leverage points from technical gaps and compliance issues
     to generate a counter-offer strategy.
     """
-    llm = ChatGoogleGenerativeAI(
-        model=REASONING_MODEL,
-        google_api_key=get_api_key(),
-        temperature=0.2,
-        timeout=90,
-        max_retries=2,
-    )
+    def _get_negotiator_llm():
+        return ChatGoogleGenerativeAI(
+            model=get_active_model(),
+            google_api_key=get_api_key(),
+            temperature=0.2,
+            timeout=90,
+            max_retries=2,
+        )
 
     prompt = ChatPromptTemplate.from_messages([
         ("system", """
@@ -55,14 +56,12 @@ Provide the negotiation strategy JSON.
     vendor_price = vendor_proposal.get("proposed_price_usd", 0) or 0
     vendor_name = vendor_proposal.get("vendor_name", "Unknown")
 
-    chain = prompt | llm
-
     try:
         print(f"   -> [Negotiator] Drafting strategy for {vendor_name}...")
         time.sleep(0.5)
 
         t0 = time.time()
-        response = safe_llm_call(lambda: chain.invoke({
+        response = safe_llm_call(lambda: (prompt | _get_negotiator_llm()).invoke({
             "budget": budget,
             "vendor_price": vendor_price,
             "engineer_notes": engineering_result.get("notes", "None identified"),

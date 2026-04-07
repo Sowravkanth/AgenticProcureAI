@@ -7,13 +7,13 @@ from langchain_google_genai import ChatGoogleGenerativeAI  # type: ignore
 from memory.project_memory import get_vector_store  # type: ignore
 from tools.llm_utils import (
     safe_llm_call, extract_content_string,
-    DEFAULT_MODEL, get_api_key
+    get_active_model, get_api_key
 )
 
 
 def _get_llm():
     return ChatGoogleGenerativeAI(
-        model=DEFAULT_MODEL,
+        model=get_active_model(),
         google_api_key=get_api_key(),
         temperature=0.2,
         timeout=120,
@@ -104,7 +104,7 @@ Provide your technical assessment now.
 
         t0 = time.time()
         response = safe_llm_call(
-            lambda: llm.invoke([
+            lambda: _get_llm().invoke([
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=human_msg),
             ])

@@ -6,7 +6,7 @@ from langchain_core.messages import SystemMessage, HumanMessage  # type: ignore
 from tools.market_scraper import validate_vendor_prices  # type: ignore
 from tools.llm_utils import (
     safe_llm_call, extract_content_string,
-    REASONING_MODEL, get_api_key
+    get_active_model, get_api_key
 )
 
 
@@ -116,13 +116,14 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
     # --- 5. LLM Justification (non-blocking with timeout) ---
     justification = ""
     try:
-        llm = ChatGoogleGenerativeAI(
-            model=REASONING_MODEL,
-            google_api_key=get_api_key(),
-            temperature=0.3,
-            timeout=60,
-            max_retries=1,
-        )
+        def _get_scorer_llm():
+            return ChatGoogleGenerativeAI(
+                model=get_active_model(),
+                google_api_key=get_api_key(),
+                temperature=0.3,
+                timeout=60,
+                max_retries=1,
+            )
 
         prompt = f"""
 You are a procurement scoring analyst. Provide a concise 2-3 sentence justification
@@ -138,7 +139,7 @@ Certifications: {', '.join(active_certs) if active_certs else 'None listed'}
 Write the justification now (2-3 sentences only):
 """
         time.sleep(0.5)
-        dt = safe_llm_call(lambda: llm.invoke([HumanMessage(content=prompt)]))
+        dt = safe_llm_call(lambda: _get_scorer_llm().invoke([HumanMessage(content=prompt)]))
         justification = extract_content_string(dt)
 
     except Exception as e:
