@@ -6,13 +6,13 @@ from langchain_core.messages import SystemMessage, HumanMessage  # type: ignore
 from langchain_google_genai import ChatGoogleGenerativeAI  # type: ignore
 from tools.llm_utils import (
     safe_llm_call, extract_content_string, clean_json_string,
-    DEFAULT_MODEL, get_api_key
+    get_active_model, get_api_key
 )
 
 
 def _get_llm():
     return ChatGoogleGenerativeAI(
-        model=DEFAULT_MODEL,
+        model=get_active_model(),
         google_api_key=get_api_key(),
         temperature=0.1,
         timeout=120,
