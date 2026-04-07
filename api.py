@@ -200,6 +200,22 @@ def run_pipeline(state: EvaluationState):
             _log(state, "📚 AI Librarian parsing company requirements...")
             state.requirements = parse_requirements(state.requirements_text)
 
+            # Global Budget Normalization
+            if state.requirements and state.requirements.get("budget_limit_usd"):
+                budget = state.requirements["budget_limit_usd"]
+                # Even if the flag is False, if budget is very small (e.g. $15.00), scale it
+                is_per_unit = state.requirements.get("budget_is_per_unit", False) or (budget < 500)
+                
+                if is_per_unit:
+                    mats = state.requirements.get("required_materials", [])
+                    total_qty = sum(m.get("quantity_tons", 0) for m in mats if isinstance(m, dict))
+                    if total_qty == 0: total_qty = 1000 # Default fallback
+                    
+                    # Store the normalized total budget
+                    scaled_budget = budget * total_qty
+                    state.requirements["budget_limit_usd"] = scaled_budget
+                    _log(state, f"📈 Budget normalized: ${budget:,.2f}/unit scaled to project total of ${scaled_budget:,.2f}")
+
             if state.requirements:
                 project_name = state.requirements.get("project_name", "Unknown")
                 mat_count = len(state.requirements.get("required_materials", []))

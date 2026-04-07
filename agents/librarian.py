@@ -105,13 +105,24 @@ def _extract_requirements_from_text(raw_text: str) -> dict:
 
     # Budget
     budget = None
-    budget_match = re.search(r'\$\s*([\d,]+(?:\.\d{2})?)\s*(?:per unit|total|USD)?', text)
+    budget_is_per_unit = False
+    budget_match = re.search(r'\$\s*([\d,]+(?:\.\d{2})?)\s*(per unit|total|USD)?', text, re.IGNORECASE)
     if budget_match:
         budget = float(budget_match.group(1).replace(",", ""))
+        if budget_match.group(2) and "per unit" in budget_match.group(2).lower():
+            budget_is_per_unit = True
+    
     # Also try "not exceed $X"
-    budget_match2 = re.search(r'not exceed\s*\$\s*([\d,]+(?:\.\d{2})?)', text, re.IGNORECASE)
+    budget_match2 = re.search(r'not exceed\s*\$\s*([\d,]+(?:\.\d{2})?)\s*(per unit)?', text, re.IGNORECASE)
     if budget_match2:
         budget = float(budget_match2.group(1).replace(",", ""))
+        if budget_match2.group(2) and "per unit" in budget_match2.group(2).lower():
+            budget_is_per_unit = True
+
+    # Final sweep for "per unit" keyword near any dollar amount
+    if budget is not None and not budget_is_per_unit:
+        if re.search(r'\$\s*[\d,.]+\s*per unit', text, re.IGNORECASE):
+            budget_is_per_unit = True
 
     # Compliance clauses
     clauses = []
@@ -138,6 +149,7 @@ def _extract_requirements_from_text(raw_text: str) -> dict:
         "required_materials": materials if materials else [{"material": "Electronic Components", "grade": "Mixed", "quantity_tons": 1000}],
         "compliance_clauses": clauses if clauses else ["Industry Standard Compliance Required"],
         "budget_limit_usd": budget,
+        "budget_is_per_unit": budget_is_per_unit,
         "deadline": None,
         "priorities": ["Cost optimization", "Quality assurance", "Timely delivery"]
     }
@@ -217,57 +229,55 @@ def _extract_vendor_from_text(raw_text: str, filename_hint: str = "") -> dict:
         if len(parts) >= 2:
             vendor_name = re.sub(r'([a-z])([A-Z])', r'\1 \2', parts[-1])
 
-    # ─── Materials / Components ───
+    # ─── Materials / Components (Robust ID-based) ───
     materials = []
+    target_ids = ["MCU-01", "RF-02", "DISP-03", "SENS-04", "ANA-05", "ANA-06", "PWR-07", "PWR-08"]
+    
+    for tid in target_ids:
+        pos = text_upper.find(tid)
+        if pos != -1:
+            snippet = text[pos : pos + 150] # Slightly larger window for vendor data
+            
+            # Find Price (unit price often precedes total in table)
+            prices = re.findall(r'\$\s*([\d,]+\.\d{2})', snippet)
+            unit_price = 0
+            if prices:
+                # Usually unit price is the smaller one or the first one in simple lists
+                # For our table: unit_price total_price. So prices[0] is unit.
+                try:
+                    unit_price = float(prices[0].replace(",", ""))
+                except: pass
+            
+            # Find Description
+            lines = snippet.split('\n')
+            desc = "Component"
+            for line in lines:
+                # Clean line relative to TID
+                clean = re.sub(r'^[|\s\d]*' + tid + r'[:\s|]*', '', line, flags=re.IGNORECASE).strip()
+                if len(clean) > 5 and not clean.startswith("$"):
+                    # Check for pipe separator
+                    if "|" in clean:
+                        clean = clean.split("|")[0].strip()
+                    desc = clean
+                    break
+            
+            materials.append({
+                "material": desc[:80],
+                "grade": tid,
+                "quantity_tons": 1000,
+                "unit_price_usd": unit_price
+            })
 
-    # Pattern 1: Table with columns like "Line | Part | MFR Part | Manufacturer | Qty | Unit Price | Ext. Price"
-    # Look for rows with dollar amounts
-    price_rows = re.findall(
-        r'(\d+)\s+([A-Z]{2,5}-\d{1,3})\s+(.+?)\s+.*?\$\s*([\d,.]+)\s+\$\s*([\d,.]+)',
-        text
-    )
-    for line_no, part_id, desc, unit_price_str, ext_price_str in price_rows:
-        unit_price = float(unit_price_str.replace(",", ""))
-        materials.append({
-            "material": desc.strip()[:60],
-            "grade": part_id.strip(),
-            "quantity_tons": 1000,  # Default batch
-            "unit_price_usd": unit_price
-        })
-
-    # Pattern 2: Simpler — find "$X.XX" prices near component names
-    if not materials:
-        component_patterns = [
-            (r'ESP32[^\n]*?\$\s*([\d,.]+)', "ESP32-WROOM-32U"),
-            (r'SX1276[^\n]*?\$\s*([\d,.]+)', "SX1276 LoRa Transceiver"),
-            (r'OLED[^\n]*?\$\s*([\d,.]+)', "0.96\" OLED Display"),
-            (r'TTP223[^\n]*?\$\s*([\d,.]+)', "TTP223 Touch Sensor"),
-            (r'LM358[^\n]*?\$\s*([\d,.]+)', "LM358 Op-Amp"),
-            (r'(?:Thermistor|NTC)[^\n]*?\$\s*([\d,.]+)', "10k NTC Thermistor"),
-            (r'(?:MOSFET|IRF540)[^\n]*?\$\s*([\d,.]+)', "Power MOSFET"),
-            (r'(?:BC547|NPN)[^\n]*?\$\s*([\d,.]+)', "BC547 Transistor"),
-            (r'Resistor[^\n]*?\$\s*([\d,.]+)', "Resistor Kit"),
-            (r'Capacitor[^\n]*?\$\s*([\d,.]+)', "Capacitor Kit"),
-            (r'PCB[^\n]*?\$\s*([\d,.]+)', "PCB Board"),
-        ]
-        for pattern, name in component_patterns:
-            match = re.search(pattern, text, re.IGNORECASE)
-            if match:
-                price = float(match.group(1).replace(",", ""))
-                materials.append({
-                    "material": name,
-                    "grade": "Specified",
-                    "quantity_tons": 1000,
-                    "unit_price_usd": price
-                })
-
-    # Pattern 3: Just find component names if no prices found
+    # Fallback to keyword matching if ID search missed everything (for older docs)
     if not materials:
         for kw in ["ESP32", "SX1276", "OLED", "TTP223", "LM358", "Thermistor", "MOSFET", "BC547"]:
             if kw.upper() in text_upper:
+                match = re.search(kw + r'.*?(\d{1,3}(?:,\d{3})*)', text, re.IGNORECASE | re.DOTALL)
+                price_match = re.search(kw + r'.*?\$\s*([\d,.]+)', text, re.IGNORECASE | re.DOTALL)
                 materials.append({
                     "material": kw, "grade": "Found in proposal",
-                    "quantity_tons": 0, "unit_price_usd": 0
+                    "quantity_tons": 1000,
+                    "unit_price_usd": float(price_match.group(1).replace(",", "")) if price_match else 0
                 })
 
     # ─── Total Price ───
