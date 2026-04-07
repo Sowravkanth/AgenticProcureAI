@@ -137,11 +137,53 @@ Assess compliance status now.
         return {"status": status, "notes": notes}
 
     except Exception as e:
-        print(f"   [Compliance] ❌ Error: {str(e)[:200]}")
-        return {
-            "status": "Flagged",
-            "notes": "The compliance audit was paused due to a system limitation. A manual policy review is required to verify this vendor's certifications."
-        }
+        print(f"   [Compliance] ❌ AI unavailable: {str(e)[:100]}")
+        print("   -> [Compliance] Running rule-based compliance check...")
+
+        # Rule-based fallback: check certifications against requirements
+        vendor_certs_lower = " ".join(str(c).lower() for c in certs)
+        clauses_lower = [str(c).lower() for c in our_clauses]
+
+        matched_clauses = []
+        missing_clauses = []
+        for clause in our_clauses:
+            clause_l = str(clause).lower()
+            # Check if any cert matches this clause
+            found = False
+            for cert in certs:
+                if any(kw in str(cert).lower() for kw in clause_l.split()[:3]):
+                    found = True
+                    break
+            if found:
+                matched_clauses.append(clause)
+            else:
+                missing_clauses.append(clause)
+
+        # Also check for well-known certs
+        cert_count = len(certs)
+        has_iso = "9001" in vendor_certs_lower
+        has_env = "14001" in vendor_certs_lower
+        has_rohs = "rohs" in vendor_certs_lower
+
+        if cert_count >= 3 or (has_iso and len(matched_clauses) > 0):
+            status = "Pass"
+            notes = (f"Rule-based audit: Vendor holds {cert_count} certifications "
+                    f"({', '.join(str(c) for c in certs[:4])}). "
+                    f"Matches {len(matched_clauses)}/{len(our_clauses)} required compliance clauses.")
+        elif cert_count >= 1:
+            status = "Flagged"
+            notes = (f"Rule-based audit: Vendor holds {cert_count} certification(s) "
+                    f"({', '.join(str(c) for c in certs[:3])}). "
+                    f"Missing: {', '.join(str(c) for c in missing_clauses[:3])}. "
+                    f"Partial compliance — further review recommended.")
+        else:
+            status = "Flagged"
+            notes = (f"Rule-based audit: No certifications could be verified from the proposal. "
+                    f"Required clauses: {', '.join(str(c) for c in our_clauses[:3])}. "
+                    f"Manual compliance verification needed.")
+
+        print(f"   -> [Compliance] ✓ Rule-based result: {status}")
+        return {"status": status, "notes": notes}
 
 
 if __name__ == "__main__":

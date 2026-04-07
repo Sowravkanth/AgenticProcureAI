@@ -93,6 +93,7 @@ def parse_vendor_node(state: EvalState):
     parsed = parse_vendor_proposal(
         state["current_vendor_text"],
         state["company_requirements"],
+        filename_hint=vendor_files[idx][0] if vendor_files else "",  # type: ignore
     )
     return {"current_vendor_proposal": parsed}
 

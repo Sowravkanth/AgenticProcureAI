@@ -73,9 +73,9 @@ function ScoreBar({ label, value, cls }) {
         <div className="score-block">
             <div className="score-label">{label}</div>
             <div className="score-bar-bg">
-                <div className={`score-bar ${cls}`} style={{ width: `${value}%` }} />
+                <div className={`score-bar ${cls}`} style={{ width: `${value * 10}%` }} />
             </div>
-            <div className="score-value">{value}/100</div>
+            <div className="score-value">{value}/10</div>
         </div>
     )
 }

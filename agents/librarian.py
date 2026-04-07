@@ -43,8 +43,244 @@ def _invoke_and_parse_json(messages: list) -> dict:
         return {}
 
 
+# ─── REGEX-BASED FALLBACK PARSERS ────────────────────────
+# These work WITHOUT the AI and extract real data from the PDF text.
+
+def _extract_requirements_from_text(raw_text: str) -> dict:
+    """Parse company requirements directly from PDF text using regex."""
+    text = raw_text
+    text_upper = text.upper()
+
+    # Project name
+    project_name = "Project Evaluation"
+    pn_match = re.search(r'Project[:\s]+(.+?)(?:\n|RFQ|Date|Issued)', text, re.IGNORECASE)
+    if pn_match:
+        project_name = pn_match.group(1).strip().rstrip('.')
+
+    # Materials — look for component tables (Item ID / Component Description patterns)
+    materials = []
+    # Pattern 1: BoM table rows like "MCU-01  ESP32-WROOM-32U  ...  1,000"
+    bom_pattern = re.findall(
+        r'([A-Z]{2,5}-\d{1,3})\s+(.+?)\s+(\d{1,3}(?:,\d{3})*)',
+        text
+    )
+    for item_id, desc, qty_str in bom_pattern:
+        qty = int(qty_str.replace(",", ""))
+        materials.append({
+            "material": desc.strip()[:60],
+            "grade": item_id.strip(),
+            "quantity_tons": qty
+        })
+
+    # Pattern 2: Simple keyword search if BoM pattern didn't work
+    if not materials:
+        component_keywords = [
+            ("ESP32", "MCU-01"), ("SX1276", "RF-02"), ("OLED", "DISP-03"),
+            ("TTP223", "SENS-04"), ("LM358", "ANA-05"), ("Thermistor", "ANA-06"),
+            ("MOSFET", "PWR-07"), ("BC547", "PWR-08")
+        ]
+        for kw, grade in component_keywords:
+            if kw.upper() in text_upper:
+                # Try to find quantity near the keyword
+                qty_match = re.search(kw + r'.*?(\d{1,3}(?:,\d{3})*)', text, re.IGNORECASE | re.DOTALL)
+                qty = int(qty_match.group(1).replace(",", "")) if qty_match else 1000
+                materials.append({"material": kw, "grade": grade, "quantity_tons": qty})
+
+    # Budget
+    budget = None
+    budget_match = re.search(r'\$\s*([\d,]+(?:\.\d{2})?)\s*(?:per unit|total|USD)?', text)
+    if budget_match:
+        budget = float(budget_match.group(1).replace(",", ""))
+    # Also try "not exceed $X"
+    budget_match2 = re.search(r'not exceed\s*\$\s*([\d,]+(?:\.\d{2})?)', text, re.IGNORECASE)
+    if budget_match2:
+        budget = float(budget_match2.group(1).replace(",", ""))
+
+    # Compliance clauses
+    clauses = []
+    compliance_keywords = [
+        "ISO 9001", "ISO 14001", "RoHS", "REACH", "UL", "CE",
+        "IPC", "IATF", "AS9100", "ESD", "Dodd-Frank", "conflict mineral",
+        "WEEE", "SOC2", "ANSI", "ASTM"
+    ]
+    for kw in compliance_keywords:
+        if kw.lower() in text.lower():
+            clauses.append(kw)
+
+    # Also check for explicit compliance section text
+    comp_section = re.search(r'(?:Compliance|Certification|Quality).*?(?:\n(?:[-•*]\s*.+\n?)+)', text, re.IGNORECASE)
+    if comp_section:
+        items = re.findall(r'[-•*]\s*(.+)', comp_section.group(0))
+        for item in items:
+            clean = item.strip()[:100]
+            if clean and clean not in clauses:
+                clauses.append(clean)
+
+    return {
+        "project_name": project_name,
+        "required_materials": materials if materials else [{"material": "Electronic Components", "grade": "Mixed", "quantity_tons": 1000}],
+        "compliance_clauses": clauses if clauses else ["Industry Standard Compliance Required"],
+        "budget_limit_usd": budget,
+        "deadline": None,
+        "priorities": ["Cost optimization", "Quality assurance", "Timely delivery"]
+    }
+
+
+def _extract_vendor_from_text(raw_text: str, filename_hint: str = "") -> dict:
+    """Parse vendor proposal directly from PDF text using regex."""
+    text = raw_text
+    text_upper = text.upper()
+
+    # ─── Vendor Name ───
+    vendor_name = "Unknown Vendor"
+    # Try "From:" line
+    from_match = re.search(r'From[:\s]+(.+?)(?:\n|Reference|Date)', text, re.IGNORECASE)
+    if from_match:
+        vendor_name = from_match.group(1).strip()
+        # Clean up common suffixes
+        vendor_name = re.sub(r'\s*\(.*?\)\s*$', '', vendor_name).strip()
+    else:
+        # Try company profile section
+        co_match = re.search(r'(?:Company|Vendor|Supplier)[:\s]+(.+?)(?:\n|$)', text, re.IGNORECASE)
+        if co_match:
+            vendor_name = co_match.group(1).strip()
+
+    # If still unknown, try to extract from filename
+    if vendor_name == "Unknown Vendor" and filename_hint:
+        # QUOTE_VendorA_GlobalElectro.md.pdf -> GlobalElectro
+        parts = filename_hint.replace(".pdf", "").replace(".md", "").replace("QUOTE_", "").split("_")
+        if len(parts) >= 2:
+            vendor_name = parts[-1]  # Take the last meaningful part
+            # Add spaces before capitals: "GlobalElectro" -> "Global Electro"
+            vendor_name = re.sub(r'([a-z])([A-Z])', r'\1 \2', vendor_name)
+
+    # ─── Materials / Components ───
+    materials = []
+
+    # Pattern 1: Table with columns like "Line | Part | MFR Part | Manufacturer | Qty | Unit Price | Ext. Price"
+    # Look for rows with dollar amounts
+    price_rows = re.findall(
+        r'(\d+)\s+([A-Z]{2,5}-\d{1,3})\s+(.+?)\s+.*?\$\s*([\d,.]+)\s+\$\s*([\d,.]+)',
+        text
+    )
+    for line_no, part_id, desc, unit_price_str, ext_price_str in price_rows:
+        unit_price = float(unit_price_str.replace(",", ""))
+        materials.append({
+            "material": desc.strip()[:60],
+            "grade": part_id.strip(),
+            "quantity_tons": 1000,  # Default batch
+            "unit_price_usd": unit_price
+        })
+
+    # Pattern 2: Simpler — find "$X.XX" prices near component names
+    if not materials:
+        component_patterns = [
+            (r'ESP32[^\n]*?\$\s*([\d,.]+)', "ESP32-WROOM-32U"),
+            (r'SX1276[^\n]*?\$\s*([\d,.]+)', "SX1276 LoRa Transceiver"),
+            (r'OLED[^\n]*?\$\s*([\d,.]+)', "0.96\" OLED Display"),
+            (r'TTP223[^\n]*?\$\s*([\d,.]+)', "TTP223 Touch Sensor"),
+            (r'LM358[^\n]*?\$\s*([\d,.]+)', "LM358 Op-Amp"),
+            (r'(?:Thermistor|NTC)[^\n]*?\$\s*([\d,.]+)', "10k NTC Thermistor"),
+            (r'(?:MOSFET|IRF540)[^\n]*?\$\s*([\d,.]+)', "Power MOSFET"),
+            (r'(?:BC547|NPN)[^\n]*?\$\s*([\d,.]+)', "BC547 Transistor"),
+            (r'Resistor[^\n]*?\$\s*([\d,.]+)', "Resistor Kit"),
+            (r'Capacitor[^\n]*?\$\s*([\d,.]+)', "Capacitor Kit"),
+            (r'PCB[^\n]*?\$\s*([\d,.]+)', "PCB Board"),
+        ]
+        for pattern, name in component_patterns:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                price = float(match.group(1).replace(",", ""))
+                materials.append({
+                    "material": name,
+                    "grade": "Specified",
+                    "quantity_tons": 1000,
+                    "unit_price_usd": price
+                })
+
+    # Pattern 3: Just find component names if no prices found
+    if not materials:
+        for kw in ["ESP32", "SX1276", "OLED", "TTP223", "LM358", "Thermistor", "MOSFET", "BC547"]:
+            if kw.upper() in text_upper:
+                materials.append({
+                    "material": kw, "grade": "Found in proposal",
+                    "quantity_tons": 0, "unit_price_usd": 0
+                })
+
+    # ─── Total Price ───
+    proposed_price = 0
+    # Try explicit total
+    total_match = re.search(
+        r'(?:Grand\s*Total|Total\s*(?:Price|Cost|Amount|Quote))[:\s]*\$?\s*([\d,]+(?:\.\d{2})?)',
+        text, re.IGNORECASE
+    )
+    if total_match:
+        proposed_price = float(total_match.group(1).replace(",", ""))
+
+    # Try "Total: $X" pattern
+    if proposed_price == 0:
+        total_match2 = re.search(r'Total[:\s]*\$\s*([\d,]+(?:\.\d{2})?)', text, re.IGNORECASE)
+        if total_match2:
+            proposed_price = float(total_match2.group(1).replace(",", ""))
+
+    # Sum up extended prices if no total found
+    if proposed_price == 0:
+        ext_prices = re.findall(r'\$\s*([\d,]+\.\d{2})', text)
+        if ext_prices:
+            prices = [float(p.replace(",", "")) for p in ext_prices]
+            # The largest price is likely the total, or sum of mid-range prices
+            if prices:
+                proposed_price = max(prices)
+
+    # ─── Certifications ───
+    certifications = []
+    cert_keywords = [
+        "ISO 9001", "ISO 14001", "AS9120", "IATF 16949", "RoHS", "REACH",
+        "UL", "CE", "IPC", "ESD S20.20", "SOC 2", "Dodd-Frank",
+        "ANSI/ESD", "AS9100", "WEEE", "conflict-free", "factory-direct"
+    ]
+    for kw in cert_keywords:
+        if kw.lower() in text.lower():
+            certifications.append(kw)
+
+    # ─── Delivery ───
+    delivery = "Not specified"
+    del_match = re.search(
+        r'(?:Delivery|Lead\s*Time|Shipping|Dispatch)[:\s]*(.+?)(?:\n|$)',
+        text, re.IGNORECASE
+    )
+    if del_match:
+        delivery = del_match.group(1).strip()[:100]
+
+    # ─── Strengths & Gaps ───
+    strengths = []
+    gaps = []
+    if certifications:
+        strengths.append(f"Holds {len(certifications)} relevant certifications")
+    if proposed_price > 0:
+        strengths.append(f"Quoted total: ${proposed_price:,.2f}")
+    if len(materials) >= 5:
+        strengths.append(f"Covers {len(materials)} components from the BoM")
+    if not certifications:
+        gaps.append("No recognized certifications found in proposal")
+    if proposed_price == 0:
+        gaps.append("Total price could not be determined from proposal")
+
+    return {
+        "vendor_name": vendor_name,
+        "offered_materials": materials if materials else [{"material": "Components (see proposal)", "grade": "N/A", "quantity_tons": 0, "unit_price_usd": 0}],
+        "proposed_price_usd": proposed_price,
+        "delivery_timeline": delivery,
+        "certifications": certifications,
+        "key_strengths": strengths if strengths else ["Submitted complete proposal"],
+        "key_gaps": gaps if gaps else ["Requires detailed review"]
+    }
+
+
+# ─── MAIN FUNCTIONS ──────────────────────────────────────
+
 def parse_requirements(raw_text: str) -> dict:
-    llm = _get_llm()
+    """Parse company requirements. Uses AI first, falls back to regex."""
 
     system_prompt = """
     You are 'The Librarian', an expert data extraction agent for procurement documents.
@@ -80,59 +316,27 @@ def parse_requirements(raw_text: str) -> dict:
         print("   -> [Librarian] Parsing requirements...")
         result = _invoke_and_parse_json(messages)
 
-        # ─── MATERIAL SAFETY NET ───
-        # If AI failed to find materials, let's use a regex fallback
-        mats = result.get("required_materials", []) if isinstance(result, dict) else []
-        if not mats or len(mats) == 0:
-            print("   ⚠️ [Librarian] AI found no materials — running regex fallback...")
-            # Industrial material keywords for specific project grades
-            keywords = ["ESP32", "SX1276", "OLED", "TTP223", "PCB", "UNITS", "COMPONENTS"]
-            text_upper = raw_text.upper()
-            found = []
-            for word in keywords:
-                if word in text_upper:
-                    # Look for number either BEFORE or AFTER the keyword
-                    # Case 1: 1000 ESP32
-                    pattern_before = r'(\d+,?\d*)\s*(?:UNITS|PCS)?\s*' + word
-                    # Case 2: ESP32 ... 1000
-                    pattern_after = word + r'.*?(\d+,?\d*)\s*(?:UNITS|PCS|QUANTITY|QTY)?'
-                    
-                    match_b = re.search(pattern_before, text_upper)
-                    match_a = re.search(pattern_after, text_upper)
-                    
-                    qty = 0
-                    if match_b:
-                        qty_str = match_b.group(1).replace(",", "")
-                        try: qty = float(qty_str)
-                        except: qty = 0
-                    elif match_a:
-                        qty_str = match_a.group(1).replace(",", "")
-                        try: qty = float(qty_str)
-                        except: qty = 0
-                        
-                    found.append({"material": word.capitalize(), "grade": "Extracted", "quantity_tons": qty})
-            
-            if found and isinstance(result, dict):
-                result["required_materials"] = found
-
-        if isinstance(result, dict):
-            print(f"   -> [Librarian] ✓ Parsed: {result.get('project_name', 'Unknown')}, "
+        # Validate the AI result
+        if isinstance(result, dict) and len(result.get("required_materials", [])) > 0:
+            print(f"   -> [Librarian] ✓ AI Parsed: {result.get('project_name', 'Unknown')}, "
                   f"{len(result.get('required_materials', []))} materials, "
                   f"{len(result.get('compliance_clauses', []))} compliance clauses")
-        return result
+            return result
+
     except Exception as e:
-        print(f"   [Librarian] Error parsing requirements: {e}")
-        # Final emergency fallback if even regex fails
-        return {
-            "project_name": "Project Evaluation",
-            "required_materials": [{"material": "General Supplies", "grade": "Unknown", "quantity_tons": 0}],
-            "compliance_clauses": [],
-            "budget_limit_usd": None,
-        }
+        print(f"   [Librarian] AI parsing failed: {e}")
+
+    # ─── FALLBACK: Parse directly from text ───
+    print("   ⚠️ [Librarian] Switching to direct text extraction...")
+    result = _extract_requirements_from_text(raw_text)
+    print(f"   -> [Librarian] ✓ Text-Parsed: {result.get('project_name', 'Unknown')}, "
+          f"{len(result.get('required_materials', []))} materials, "
+          f"{len(result.get('compliance_clauses', []))} compliance clauses")
+    return result
 
 
-def parse_vendor_proposal(raw_text: str, company_requirements: dict) -> dict:
-    llm = _get_llm()
+def parse_vendor_proposal(raw_text: str, company_requirements: dict, filename_hint: str = "") -> dict:
+    """Parse vendor proposal. Uses AI first, falls back to regex."""
 
     req_materials = json.dumps(company_requirements.get("required_materials", []), indent=2)
     req_clauses = json.dumps(company_requirements.get("compliance_clauses", []), indent=2)
@@ -180,84 +384,32 @@ OUTPUT FORMAT (RAW JSON ONLY):
         print("   -> [Librarian] Parsing vendor proposal...")
         result = _invoke_and_parse_json(messages)
 
-        # Validate offered_materials
-        materials = result.get("offered_materials") or []
-        if (
-            not materials
-            or not isinstance(materials, list)
-            or all(not isinstance(m, dict) or not m.get("material") for m in materials)
-        ):
-            print("   ⚠️ [Librarian] Weak material extraction — applying fallback scan")
-            text_lower = raw_text.lower()
-            extracted = []
-
-            # General industrial material keywords
-            common_materials = [
-                ("steel", "Steel"), ("aluminum", "Aluminum"), ("aluminium", "Aluminum"),
-                ("copper", "Copper"), ("silicon", "Silicon"), ("titanium", "Titanium"),
-                ("cobalt", "Cobalt"), ("nickel", "Nickel"), ("zinc", "Zinc"),
-                ("iron", "Iron"), ("brass", "Brass"), ("bronze", "Bronze"),
-                ("stainless", "Stainless Steel"), ("carbon steel", "Carbon Steel"),
-                ("alloy", "Metal Alloy"), ("polymer", "Polymer"),
-                # Electronics
-                ("esp32", "ESP32"), ("sx1276", "SX1276"), ("oled", "OLED Display"),
-                ("ttp223", "TTP223"), ("lm358", "LM358"), ("thermistor", "Thermistor"),
-                ("mosfet", "MOSFET"), ("transistor", "Transistor"),
-                ("resistor", "Resistor"), ("capacitor", "Capacitor"),
-                ("pcb", "PCB Board"), ("sensor", "Sensor Module"),
-            ]
-
-            seen = set()
-            for key, name in common_materials:
-                if key in text_lower and name not in seen:
-                    extracted.append({
-                        "material": name,
-                        "grade": "Not Specified",
-                        "quantity_tons": 0,
-                        "unit_price_usd": 0
-                    })
-                    seen.add(name)
-
-            if extracted:
-                result["offered_materials"] = extracted
-
-        # Final safety net
-        if not result.get("offered_materials"):
-            result["offered_materials"] = [{
-                "material": "Unspecified Material",
-                "grade": "Not Specified",
-                "quantity_tons": 0,
-                "unit_price_usd": 0
-            }]
-
-        # Ensure all required fields exist
-        result.setdefault("vendor_name", "Unknown Vendor")
-        result.setdefault("proposed_price_usd", 0)
-        result.setdefault("delivery_timeline", "Not specified")
-        result.setdefault("certifications", [])
-        result.setdefault("key_strengths", [])
-        result.setdefault("key_gaps", [])
-
-        print(f"   -> [Librarian] ✓ Parsed vendor: {result['vendor_name']}, "
-              f"{len(result['offered_materials'])} materials, "
-              f"{len(result['certifications'])} certs")
-        return result
+        # Validate the AI result has real data
+        if isinstance(result, dict) and result.get("vendor_name") and result.get("vendor_name") != "Unknown":
+            materials = result.get("offered_materials") or []
+            if materials and len(materials) > 0:
+                # Ensure all required fields exist
+                result.setdefault("proposed_price_usd", 0)
+                result.setdefault("delivery_timeline", "Not specified")
+                result.setdefault("certifications", [])
+                result.setdefault("key_strengths", [])
+                result.setdefault("key_gaps", [])
+                print(f"   -> [Librarian] ✓ AI Parsed vendor: {result['vendor_name']}, "
+                      f"{len(materials)} materials, "
+                      f"{len(result.get('certifications', []))} certs")
+                return result
 
     except Exception as e:
-        print(f"   [Librarian] Error parsing vendor proposal: {e}")
-        return {
-            "vendor_name": "Unknown",
-            "offered_materials": [{
-                "material": "Fallback Component",
-                "grade": "Unknown",
-                "quantity_tons": 0,
-                "unit_price_usd": 0
-            }],
-            "proposed_price_usd": 0,
-            "certifications": [],
-            "key_strengths": [],
-            "key_gaps": ["Parsing failed"],
-        }
+        print(f"   [Librarian] AI vendor parsing failed: {e}")
+
+    # ─── FALLBACK: Parse directly from text ───
+    print("   ⚠️ [Librarian] Switching to direct text extraction for vendor...")
+    result = _extract_vendor_from_text(raw_text, filename_hint)
+    print(f"   -> [Librarian] ✓ Text-Parsed vendor: {result['vendor_name']}, "
+          f"{len(result.get('offered_materials', []))} materials, "
+          f"{len(result.get('certifications', []))} certs, "
+          f"price=${result.get('proposed_price_usd', 0):,.2f}")
+    return result
 
 
 if __name__ == "__main__":

@@ -63,7 +63,7 @@ export default function Review({ rankings, onSubmit }) {
                 <div>
                     <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Action Required — Review Vendor Rankings</div>
                     <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                        The AI agents have completed their evaluation. Recommended vendor: <strong style={{ color: 'var(--green)' }}>{topVendor?.vendor_name}</strong> with an overall score of <strong style={{ color: 'var(--blue)' }}>{topVendor?.overall_score}/100</strong>. Please approve or provide feedback to re-evaluate with different priorities.
+                        The AI agents have completed their evaluation. Recommended vendor: <strong style={{ color: 'var(--green)' }}>{topVendor?.vendor_name}</strong> with an overall score of <strong style={{ color: 'var(--blue)' }}>{topVendor?.overall_score}/10</strong>. Please approve or provide feedback to re-evaluate with different priorities.
                     </div>
                 </div>
             </div>
@@ -88,7 +88,7 @@ export default function Review({ rankings, onSubmit }) {
                             <tr key={v.vendor_name} style={i === 0 ? { background: 'rgba(34,197,94,0.05)' } : {}}>
                                 <td style={{ fontWeight: 700 }}>#{i + 1} {i === 0 && '🏆'}</td>
                                 <td style={{ fontWeight: i === 0 ? 700 : 400 }}>{v.vendor_name}</td>
-                                <td style={{ fontWeight: 700, color: 'var(--blue)' }}>{v.overall_score}/100</td>
+                                <td style={{ fontWeight: 700, color: 'var(--blue)' }}>{v.overall_score}/10</td>
                                 <td>{v.technical_score}</td>
                                 <td>{v.compliance_score}</td>
                                 <td>{v.price_score}</td>

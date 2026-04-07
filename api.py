@@ -106,7 +106,7 @@ def _evaluate_single_vendor(state: EvaluationState, vendor_name: str,
     # Step 2: Parse proposal with Librarian
     state.current_step = "parsing"
     _log(state, f"📚 AI Librarian parsing proposal from {vendor_name}...")
-    proposal = parse_vendor_proposal(raw_text, state.requirements)
+    proposal = parse_vendor_proposal(raw_text, state.requirements, filename_hint=os.path.basename(pdf_path))
     _log(state, f"✓ Librarian: Found {len(proposal.get('offered_materials', []))} materials, "
          f"{len(proposal.get('certifications', []))} certifications",
          level="success",

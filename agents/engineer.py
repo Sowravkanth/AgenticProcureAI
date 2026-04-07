@@ -143,11 +143,42 @@ Provide your technical assessment now.
         return {"status": status, "notes": notes}
 
     except Exception as e:
-        print(f"   [Engineer] ❌ Error: {str(e)[:200]}")
-        return {
-            "status": "Flagged",
-            "notes": "The technical evaluation encountered an AI system limitation. A manual engineering review is recommended to securely evaluate this vendor's technical capabilities."
-        }
+        print(f"   [Engineer] ❌ AI unavailable: {str(e)[:100]}")
+        print("   -> [Engineer] Running rule-based technical assessment...")
+
+        # Rule-based fallback: assess material coverage
+        req_names = {str(m.get("material", "")).lower().strip() for m in required_mats if isinstance(m, dict)}
+        off_names = {str(m.get("material", "")).lower().strip() for m in offered if isinstance(m, dict)}
+
+        if req_names and off_names:
+            matched = len(req_names & off_names)
+            total_req = len(req_names)
+            coverage_pct = (matched / total_req * 100) if total_req > 0 else 0
+
+            if coverage_pct >= 80:
+                status = "Pass"
+                notes = (f"Rule-based assessment: Vendor covers {matched}/{total_req} required materials "
+                        f"({coverage_pct:.0f}% coverage). Offered components: {', '.join(offered_names[:5])}. "
+                        f"Meets technical requirements pending detailed engineering verification.")
+            elif coverage_pct >= 40:
+                status = "Flagged"
+                notes = (f"Rule-based assessment: Vendor covers {matched}/{total_req} required materials "
+                        f"({coverage_pct:.0f}% coverage). Some gaps identified. "
+                        f"Offered: {', '.join(offered_names[:5])}. Recommend further review of missing components.")
+            else:
+                status = "Fail"
+                notes = (f"Rule-based assessment: Vendor only covers {matched}/{total_req} required materials "
+                        f"({coverage_pct:.0f}% coverage). Significant technical gaps. "
+                        f"Offered: {', '.join(offered_names[:3])}.")
+        else:
+            status = "Flagged"
+            coverage_pct = 50
+            notes = (f"Rule-based assessment: Vendor offers {len(offered_names)} components: "
+                    f"{', '.join(offered_names[:5])}. "
+                    f"Unable to compare against requirements — manual technical review recommended.")
+
+        print(f"   -> [Engineer] ✓ Rule-based result: {status} ({coverage_pct:.0f}% coverage)")
+        return {"status": status, "notes": notes}
 
 
 if __name__ == "__main__":
