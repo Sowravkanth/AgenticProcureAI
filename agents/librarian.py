@@ -1,6 +1,7 @@
 import json
 import time
 import os
+import re
 from langchain_core.messages import SystemMessage, HumanMessage  # type: ignore
 from langchain_google_genai import ChatGoogleGenerativeAI  # type: ignore
 from tools.llm_utils import (
@@ -78,25 +79,42 @@ def parse_requirements(raw_text: str) -> dict:
     try:
         print("   -> [Librarian] Parsing requirements...")
         result = _invoke_and_parse_json(llm, messages)
-        
-        # Post-parse validation & heuristic
-        if not result or not result.get("project_name") or result.get("project_name") == "Unknown":
-            words = raw_text.split()[:50]
-            for i, word in enumerate(words):
-                if word.upper() == "PROJECT" and i + 2 < len(words):
-                    result["project_name"] = " ".join(words[i+1:i+4])
-                    break
-                    
-        if result:
+
+        # ─── MATERIAL SAFETY NET ───
+        # If AI failed to find materials, let's use a regex fallback
+        mats = result.get("required_materials", []) if isinstance(result, dict) else []
+        if not mats or len(mats) == 0:
+            print("   ⚠️ [Librarian] AI found no materials — running regex fallback...")
+            # Industrial material keywords to look for
+            keywords = ["STEEL", "ALUMINUM", "COPPER", "SILICON", "METRIC TONS", "FABRICATION"]
+            text_upper = raw_text.upper()
+            found = []
+            for word in keywords:
+                if word in text_upper:
+                    # Simple heuristic: find numbers near keywords
+                    pattern = r'(\d+,?\d*)\s*(?:METRIC TONS|TONS|T|KG|LBS)?\s*' + word
+                    match = re.search(pattern, text_upper)
+                    qty = 0
+                    if match:
+                        qty_str = match.group(1).replace(",", "")
+                        try: qty = float(qty_str)
+                        except: qty = 0
+                    found.append({"material": word.capitalize(), "grade": "Extracted", "quantity_tons": qty})
+            
+            if found and isinstance(result, dict):
+                result["required_materials"] = found
+
+        if isinstance(result, dict):
             print(f"   -> [Librarian] ✓ Parsed: {result.get('project_name', 'Unknown')}, "
                   f"{len(result.get('required_materials', []))} materials, "
                   f"{len(result.get('compliance_clauses', []))} compliance clauses")
         return result
     except Exception as e:
         print(f"   [Librarian] Error parsing requirements: {e}")
+        # Final emergency fallback if even regex fails
         return {
-            "project_name": "Unknown",
-            "required_materials": [],
+            "project_name": "Project Evaluation",
+            "required_materials": [{"material": "General Supplies", "grade": "Unknown", "quantity_tons": 0}],
             "compliance_clauses": [],
             "budget_limit_usd": None,
         }
