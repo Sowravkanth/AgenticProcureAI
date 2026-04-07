@@ -49,7 +49,9 @@ def parse_requirements(raw_text: str) -> dict:
     You are 'The Librarian', an expert data extraction agent for procurement documents.
     Extract structured procurement requirements from the provided document.
 
-    You MUST output ONLY valid JSON with this exact schema:
+    CRITICAL INSTRUCTION: You MUST output ONLY raw JSON. Do NOT wrap the JSON in Markdown formatting (```json ... ```). Do NOT add any conversational text.
+
+    EXPECTED SCHEMA:
     {
         "project_name": "string",
         "required_materials": [
@@ -109,22 +111,19 @@ def parse_vendor_proposal(raw_text: str, company_requirements: dict) -> dict:
     system_prompt = f"""
 You are 'The Librarian', a STRICT structured data extraction agent for vendor proposals.
 
-CRITICAL TASK:
-Extract ALL details from the vendor proposal PDF and structure them.
-
 COMPANY REQUIREMENTS FOR CONTEXT:
 Required Materials: {req_materials}
 Compliance Clauses: {req_clauses}
 
 STRICT RULES:
-1. Extract the vendor's ACTUAL company name (not the filename).
+1. Extract the vendor's ACTUAL company name.
 2. Materials may appear in tables, Bill of Materials (BoM), line items, or body text.
 3. DO NOT miss any material. If quantity/grade is unclear, use 0 / "Not Specified".
 4. Extract ALL certifications the vendor claims to hold.
 5. Identify key strengths AND gaps relative to company requirements.
-6. NEVER return empty offered_materials — always find at least one item.
+6. YOU MUST OUTPUT RAW JSON ONLY. No markdown formatting (```json), no conversational text.
 
-OUTPUT FORMAT (STRICT JSON ONLY):
+OUTPUT FORMAT (RAW JSON ONLY):
 {{
     "vendor_name": "string",
     "offered_materials": [
