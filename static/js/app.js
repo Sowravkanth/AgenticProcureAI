@@ -296,13 +296,17 @@ function resetPipelineUI() {
         liveBadge.innerHTML = '<span class="live-dot"></span>LIVE';
     }
 
-    document.getElementById('step-vendors-desc').textContent = 'Parse, audit, and score each vendor';
+    document.getElementById('step-vendors-desc').textContent = 'Engineer, Compliance, Scorer & Negotiator assess each vendor';
 }
 
 // ─── Render Results ─────────────────────────────────
 function renderResults(rankings) {
     const container = document.getElementById('results-content');
     if (!rankings || rankings.length === 0) return;
+
+    // Show the download button
+    const dlBtn = document.getElementById('download-report-btn');
+    if (dlBtn) dlBtn.style.display = '';
 
     container.innerHTML = rankings.map((v, i) => {
         const rank = i + 1;
@@ -416,6 +420,27 @@ function renderReview(rankings) {
         <div class="review-actions">
             <h3>Manager Decision</h3>
             <p>Review the rankings above. Approve to finalize, or provide feedback to re-evaluate with adjusted priorities.</p>
+
+            ${rankings[0]?.negotiation_strategy ? `
+            <div style="margin-bottom: 20px; padding: 16px 20px; background: rgba(37, 99, 235, 0.06); border: 1px solid rgba(37, 99, 235, 0.2); border-radius: 12px;">
+                <div style="font-size: 14px; font-weight: 700; color: var(--blue); margin-bottom: 10px;">🤝 Top Vendor Negotiation Playbook</div>
+                <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">${rankings[0].negotiation_strategy.action_plan}</div>
+                <ul style="padding-left: 18px; margin: 10px 0 0 0;">
+                    ${(rankings[0].negotiation_strategy.leverage_points || []).slice(0, 3).map(pt =>
+                        '<li style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">' + pt + '</li>'
+                    ).join('')}
+                </ul>
+                <div style="margin-top: 10px; display: flex; align-items: center; gap: 12px;">
+                    <span style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Counter-Offer Target:</span>
+                    <span style="font-size: 16px; font-weight: 800; color: var(--blue); font-family: var(--font-mono);">$${(rankings[0].negotiation_strategy.suggested_counter_offer_usd || 0).toLocaleString()}</span>
+                </div>
+                ${rankings[0].negotiation_strategy.email_draft ? `
+                <div style="margin-top: 12px; padding: 12px 16px; background: rgba(255,255,255,0.5); border: 1px solid rgba(0,0,0,0.08); border-radius: 8px;">
+                    <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">📧 Draft Email</div>
+                    <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; font-style: italic;">${rankings[0].negotiation_strategy.email_draft}</div>
+                </div>` : ''}
+            </div>
+            ` : ''}
             <textarea class="feedback-input" id="feedback-input"
                 placeholder="e.g., Prioritize the vendor with lowest cost, or Give more weight to technical compliance..."></textarea>
             <div class="review-btns">
@@ -498,6 +523,11 @@ async function fetchFinalResults() {
     } catch (err) {
         console.error('Failed to fetch final results:', err);
     }
+}
+
+// ─── Download Report ────────────────────────────────
+function downloadReport() {
+    window.open('/api/report/download', '_blank');
 }
 
 // ─── Toast Notification ─────────────────────────────

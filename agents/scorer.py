@@ -51,7 +51,13 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
                     for m in vendor_proposal.get("offered_materials", [])}
 
     if required_mats:
-        coverage = len(required_mats & offered_mats) / len(required_mats)
+        matched = 0
+        for r in required_mats:
+            for o in offered_mats:
+                if r in o or o in r:
+                    matched += 1
+                    break
+        coverage = matched / len(required_mats)
     else:
         coverage = 0.5  # neutral if no requirements specified
 

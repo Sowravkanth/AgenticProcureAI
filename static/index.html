@@ -77,12 +77,13 @@
                     <div class="hero-content">
                         <div class="hero-badge">AGENTIC AI</div>
                         <h2>Multi-Agent Vendor Evaluation</h2>
-                        <p>Deploy 5 specialized AI agents to automatically evaluate vendor proposals against your company requirements. Get instant technical assessments, compliance checks, market price validation, and ranked recommendations.</p>
+                        <p>Deploy 6 specialized AI agents to automatically evaluate vendor proposals against your company requirements. Get instant technical assessments, compliance checks, market price validation, negotiation playbooks, and ranked recommendations.</p>
                         <div class="hero-agents">
                             <div class="agent-chip"><span class="chip-dot" style="background:#3b82f6"></span>Librarian</div>
                             <div class="agent-chip"><span class="chip-dot" style="background:#8b5cf6"></span>Engineer</div>
                             <div class="agent-chip"><span class="chip-dot" style="background:#06b6d4"></span>Compliance</div>
                             <div class="agent-chip"><span class="chip-dot" style="background:#f59e0b"></span>Scorer</div>
+                            <div class="agent-chip"><span class="chip-dot" style="background:#ec4899"></span>Negotiator</div>
                             <div class="agent-chip"><span class="chip-dot" style="background:#22c55e"></span>Reporter</div>
                         </div>
                     </div>
@@ -182,14 +183,14 @@
                         <div class="step-icon step-pending">2</div>
                         <div class="step-info">
                             <div class="step-name">Evaluate Vendors</div>
-                            <div class="step-desc" id="step-vendors-desc">Parse, audit, and score each vendor</div>
+                            <div class="step-desc" id="step-vendors-desc">Engineer, Compliance, Scorer & Negotiator assess each vendor</div>
                         </div>
                     </div>
                     <div class="pipeline-step" id="step-ranking">
                         <div class="step-icon step-pending">3</div>
                         <div class="step-info">
-                            <div class="step-name">Generate Rankings</div>
-                            <div class="step-desc">Compare and rank all vendors</div>
+                            <div class="step-name">Generate Report</div>
+                            <div class="step-desc">Reporter agent compiles comparison document</div>
                         </div>
                     </div>
                     <div class="pipeline-step" id="step-review">
@@ -222,6 +223,10 @@
                         <h1 class="view-title">Evaluation Results</h1>
                         <p class="view-subtitle">Vendor comparison and rankings</p>
                     </div>
+                    <button class="btn btn-primary" onclick="downloadReport()" id="download-report-btn" style="display:none">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Download Report
+                    </button>
                 </div>
 
                 <!-- Rankings -->

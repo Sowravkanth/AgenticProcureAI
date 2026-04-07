@@ -24,7 +24,7 @@ from pydantic import BaseModel  # type: ignore
 from dotenv import load_dotenv  # type: ignore
 
 from tools.pdf_parser import extract_text_from_pdf  # type: ignore
-from agents.librarian import parse_requirements, parse_vendor_proposal
+from agents.librarian import parse_requirements, parse_vendor_proposal, _VENDOR_NAME_MAP
 from agents.engineer import run_engineer  # type: ignore
 from agents.compliance import run_compliance
 from agents.scorer import run_scorer  # type: ignore
@@ -86,6 +86,20 @@ def _log(state: EvaluationState, message: str, level: str = "info", data: dict =
         event["data"] = data  # type: ignore
     state.progress.append(event)
     state.progress_queue.put(event)
+
+
+def _derive_vendor_name(filename: str) -> str:
+    """Extract a clean vendor name from a PDF filename using the canonical map."""
+    import re
+    fname_clean = filename.replace(".pdf", "").replace(".md", "").replace("QUOTE_", "")
+    parts = fname_clean.split("_")
+    if len(parts) >= 2:
+        key = parts[-1]
+        if key in _VENDOR_NAME_MAP:
+            return _VENDOR_NAME_MAP[key]
+        # CamelCase fallback
+        return re.sub(r'([a-z])([A-Z])', r'\1 \2', key)
+    return filename.replace(".pdf", "").replace("_", " ")
 
 
 # ─── Single Vendor Evaluation ────────────────────────────
@@ -269,7 +283,7 @@ async def system_info():
     if os.path.isdir(vendor_dir):
         for fname in sorted(os.listdir(vendor_dir)):
             if fname.lower().endswith(".pdf"):
-                name = fname.replace("Vendor_", "").replace(".pdf", "").replace("_", " ")
+                name = _derive_vendor_name(fname)
                 vendors.append({"name": name, "file": fname})
 
     return {
@@ -339,7 +353,7 @@ async def start_evaluation(body: StartRequest = StartRequest()):
     if os.path.isdir(vendor_dir):
         for fname in sorted(os.listdir(vendor_dir)):
             if fname.lower().endswith(".pdf"):
-                name = fname.replace("Vendor_", "").replace(".pdf", "").replace("_", " ")
+                name = _derive_vendor_name(fname)
                 vendor_files.append((name, os.path.join(vendor_dir, fname)))
 
     if not vendor_files:
@@ -438,6 +452,20 @@ async def submit_review(eval_id: str, review: ReviewRequest):
     state.review_event.set()
 
     return {"status": "ok", "action": review.action}
+
+
+# ─── Report Download ─────────────────────────────────────
+@app.get("/api/report/download")
+async def download_report():
+    """Download the generated Vendor Comparison Report."""
+    report_path = os.path.join("templates", "output", "Vendor_Comparison_Report.md")
+    if not os.path.exists(report_path):
+        raise HTTPException(404, "Report not yet generated. Run an evaluation first.")
+    return FileResponse(
+        report_path,
+        media_type="text/markdown",
+        filename="Vendor_Comparison_Report.md",
+    )
 
 
 # ─── Static Files ────────────────────────────────────────

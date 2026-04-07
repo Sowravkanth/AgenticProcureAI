@@ -126,6 +126,44 @@ def _extract_requirements_from_text(raw_text: str) -> dict:
     }
 
 
+def _clean_vendor_name(raw_name: str) -> str:
+    """Remove boilerplate phrases from a vendor name to leave a clean company name."""
+    # Strip common boilerplate suffixes/phrases
+    boilerplate_patterns = [
+        r'\s*Quote\s*Ref[:\s].*$',
+        r'\s*Document\s*Ref[:\s].*$',
+        r'\s*Ref[:\s]*[A-Z0-9\-]+\s*$',
+        r'\s*\(A\s+subsidiary\s+of.*?\)',
+        r'\s*A\s+subsidiary\s+of.*$',
+        r'\s*Registered\s+Address[:\s].*$',
+        r'\s*Corporate\s+Headquarters.*$',
+        r'\s*This\s+proposal\s+outlines.*$',
+        r'\s*the\s+silicon\s+foundries.*$',
+        r'\s*\(Manchester.*?\)',
+        r'\s*\(Corporate.*?\)',
+    ]
+    name = raw_name.strip()
+    for pattern in boilerplate_patterns:
+        name = re.sub(pattern, '', name, flags=re.IGNORECASE).strip()
+
+    # Remove trailing punctuation
+    name = name.rstrip('.,;:-')
+    # Collapse multiple spaces
+    name = re.sub(r'\s+', ' ', name).strip()
+    return name
+
+
+# Canonical vendor name map: filename key -> clean display name
+_VENDOR_NAME_MAP = {
+    "GlobalElectro": "Global Electro Components Ltd.",
+    "ShenzhenFast": "Shenzhen FastParts Manufacturing & Trading Co., Ltd.",
+    "DigiPrime": "DigiPrime Electronics India Pvt. Ltd.",
+    "ArrowTech": "Arrow-Tech Solutions UK Ltd.",
+    "GulfNexus": "Gulf-Nexus General Trading LLC",
+    "ApexGlobal": "Apex Global Components",
+}
+
+
 def _extract_vendor_from_text(raw_text: str, filename_hint: str = "") -> dict:
     """Parse vendor proposal directly from PDF text using regex."""
     text = raw_text
@@ -133,26 +171,34 @@ def _extract_vendor_from_text(raw_text: str, filename_hint: str = "") -> dict:
 
     # ─── Vendor Name ───
     vendor_name = "Unknown Vendor"
-    # Try "From:" line
-    from_match = re.search(r'From[:\s]+(.+?)(?:\n|Reference|Date)', text, re.IGNORECASE)
-    if from_match:
-        vendor_name = from_match.group(1).strip()
-        # Clean up common suffixes
-        vendor_name = re.sub(r'\s*\(.*?\)\s*$', '', vendor_name).strip()
-    else:
-        # Try company profile section
+
+    # Priority 1: Use the canonical filename map (most reliable)
+    if filename_hint:
+        fname_clean = filename_hint.replace(".pdf", "").replace(".md", "").replace("QUOTE_", "")
+        parts = fname_clean.split("_")
+        if len(parts) >= 2:
+            key = parts[-1]  # e.g. "GlobalElectro"
+            if key in _VENDOR_NAME_MAP:
+                vendor_name = _VENDOR_NAME_MAP[key]
+
+    # Priority 2: Try "From:" line
+    if vendor_name == "Unknown Vendor":
+        from_match = re.search(r'From[:\s]+(.+?)(?:\n|Reference|Date)', text, re.IGNORECASE)
+        if from_match:
+            vendor_name = _clean_vendor_name(from_match.group(1))
+
+    # Priority 3: Try company profile section
+    if vendor_name == "Unknown Vendor":
         co_match = re.search(r'(?:Company|Vendor|Supplier)[:\s]+(.+?)(?:\n|$)', text, re.IGNORECASE)
         if co_match:
-            vendor_name = co_match.group(1).strip()
+            vendor_name = _clean_vendor_name(co_match.group(1))
 
-    # If still unknown, try to extract from filename
+    # Priority 4: Fallback to filename CamelCase split
     if vendor_name == "Unknown Vendor" and filename_hint:
-        # QUOTE_VendorA_GlobalElectro.md.pdf -> GlobalElectro
-        parts = filename_hint.replace(".pdf", "").replace(".md", "").replace("QUOTE_", "").split("_")
+        fname_clean = filename_hint.replace(".pdf", "").replace(".md", "").replace("QUOTE_", "")
+        parts = fname_clean.split("_")
         if len(parts) >= 2:
-            vendor_name = parts[-1]  # Take the last meaningful part
-            # Add spaces before capitals: "GlobalElectro" -> "Global Electro"
-            vendor_name = re.sub(r'([a-z])([A-Z])', r'\1 \2', vendor_name)
+            vendor_name = re.sub(r'([a-z])([A-Z])', r'\1 \2', parts[-1])
 
     # ─── Materials / Components ───
     materials = []
