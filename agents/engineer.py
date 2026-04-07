@@ -151,7 +151,13 @@ Provide your technical assessment now.
         off_names = {str(m.get("material", "")).lower().strip() for m in offered if isinstance(m, dict)}
 
         if req_names and off_names:
-            matched = len(req_names & off_names)
+            matched = 0
+            for r in req_names:
+                for o in off_names:
+                    if r in o or o in r:
+                        matched += 1
+                        break
+                        
             total_req = len(req_names)
             coverage_pct = (matched / total_req * 100) if total_req > 0 else 0
 

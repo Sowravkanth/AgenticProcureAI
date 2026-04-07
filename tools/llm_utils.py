@@ -6,7 +6,7 @@ import os
 # Active modeling state that can be mutated if rate-limits are hit
 MODEL_STATE = {
     "current_model": "gemini-2.0-flash",
-    "fallback_model": "gemini-1.5-flash"
+    "fallback_model": "gemini-1.5-flash-latest"
 }
 
 def get_active_model() -> str:
