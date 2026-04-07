@@ -327,26 +327,49 @@ function renderResults(rankings) {
                 <div class="result-scores">
                     <div class="score-block">
                         <div class="score-label">Technical</div>
-                        <div class="score-bar-bg"><div class="score-bar tech" style="width:${v.technical_score}%"></div></div>
-                        <div class="score-value">${v.technical_score}/100</div>
+                        <div class="score-bar-bg"><div class="score-bar tech" style="width:${v.technical_score * 10}%"></div></div>
+                        <div class="score-value">${v.technical_score}/10</div>
                     </div>
                     <div class="score-block">
                         <div class="score-label">Compliance</div>
-                        <div class="score-bar-bg"><div class="score-bar comply" style="width:${v.compliance_score}%"></div></div>
-                        <div class="score-value">${v.compliance_score}/100</div>
+                        <div class="score-bar-bg"><div class="score-bar comply" style="width:${v.compliance_score * 10}%"></div></div>
+                        <div class="score-value">${v.compliance_score}/10</div>
                     </div>
                     <div class="score-block">
                         <div class="score-label">Price</div>
-                        <div class="score-bar-bg"><div class="score-bar price" style="width:${v.price_score}%"></div></div>
-                        <div class="score-value">${v.price_score}/100</div>
+                        <div class="score-bar-bg"><div class="score-bar price" style="width:${v.price_score * 10}%"></div></div>
+                        <div class="score-value">${v.price_score}/10</div>
                     </div>
                 </div>
             </div>
             <div class="result-overall">
                 <div class="overall-score">${v.overall_score}</div>
-                <div class="overall-label">Overall</div>
+                <div class="overall-label">Overall / 10</div>
             </div>
-        </div>`;
+        </div>
+        ${v.negotiation_strategy ? `
+        <div style="margin-top: 14px; padding: 16px 20px; background: rgba(37, 99, 235, 0.05); border: 1px solid rgba(37, 99, 235, 0.2); border-radius: 12px;">
+            <div style="font-size: 13px; font-weight: 700; color: var(--blue); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                🤝 AI Negotiation Playbook
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;">
+                <div style="flex: 1;">
+                    <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;">${v.negotiation_strategy.action_plan}</div>
+                    <ul style="padding-left: 18px; margin: 10px 0 0 0;">
+                        ${(v.negotiation_strategy.leverage_points || []).slice(0, 3).map(pt => 
+                            '<li style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">' + pt + '</li>'
+                        ).join('')}
+                    </ul>
+                </div>
+                <div style="text-align: right; min-width: 120px;">
+                    <div style="font-size: 10px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Counter-Offer Target</div>
+                    <div style="font-size: 18px; font-weight: 800; color: var(--blue); font-family: var(--font-mono); margin-top: 2px;">
+                        $${(v.negotiation_strategy.suggested_counter_offer_usd || 0).toLocaleString()}
+                    </div>
+                </div>
+            </div>
+        </div>
+        ` : ''}`;
     }).join('');
 }
 
@@ -377,7 +400,7 @@ function renderReview(rankings) {
                         <tr>
                             <td style="font-weight:700">#${i + 1}</td>
                             <td>${v.vendor_name}</td>
-                            <td style="font-weight:700;color:var(--blue)">${v.overall_score}/100</td>
+                            <td style="font-weight:700;color:var(--blue)">${v.overall_score}/10</td>
                             <td>${v.technical_score}</td>
                             <td>${v.compliance_score}</td>
                             <td>${v.price_score}</td>
