@@ -3,19 +3,29 @@ import os
 
 
 # ─── Centralized Model Config ────────────────────────────
-# Active modeling state that can be mutated if rate-limits are hit
+# Pool of models to cycle through if rate-limits or regional errors occur
+MODEL_POOL = [
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+    "gemini-1.5-pro",
+    "gemini-1.5-flash-8b"
+]
+
 MODEL_STATE = {
-    "current_model": "gemini-2.0-flash",
-    "fallback_model": "gemini-1.5-flash-latest"
+    "current_index": 0
 }
 
 def get_active_model() -> str:
-    return MODEL_STATE["current_model"]
+    idx = MODEL_STATE["current_index"]
+    return MODEL_POOL[idx]
 
 def trigger_model_fallback():
-    if MODEL_STATE["current_model"] != MODEL_STATE["fallback_model"]:
-        print(f"   🔄 [System] Rate limit exhausted. Hot-swapping to {MODEL_STATE['fallback_model']}...")
-        MODEL_STATE["current_model"] = MODEL_STATE["fallback_model"]
+    if MODEL_STATE["current_index"] < len(MODEL_POOL) - 1:
+        MODEL_STATE["current_index"] += 1
+        new_model = get_active_model()
+        print(f"   🔄 [System] Scaling error/limit hit. Hot-swapping to {new_model}...")
+    else:
+        print("   ⚠️ [System] All fallback models exhausted.")
 
 
 def get_api_key():

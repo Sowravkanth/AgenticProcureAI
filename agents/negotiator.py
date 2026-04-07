@@ -1,5 +1,6 @@
 import json
 import time
+import re
 from langchain_core.prompts import ChatPromptTemplate  # type: ignore
 from langchain_google_genai import ChatGoogleGenerativeAI  # type: ignore
 from tools.llm_utils import (
@@ -100,18 +101,28 @@ Provide the negotiation strategy JSON.
 
     except Exception as e:
         print(f"   [Negotiator] ❌ Error: {str(e)[:150]}")
-        counter = int(budget * 0.9) if budget else int(vendor_price * 0.85)
+        # Intelligent fallback: If over budget, target the budget. If under, target 5% less.
+        if vendor_price > budget and budget > 0:
+            counter = int(budget)
+        else:
+            counter = int(vendor_price * 0.96) if vendor_price else 0
+
+        # Clean up leverage points
+        lev_eng = engineering_result.get("notes", "Technical gaps identified")
+        # Remove "Rule-based assessment:" and other prefixes
+        lev_eng = re.sub(r'^(?:Rule-based assessment:|Engineer:)\s*', '', lev_eng, flags=re.IGNORECASE)
+        
         return {
-            "action_plan": f"Request 10-15% discount from {vendor_name} citing technical and compliance gaps.",
+            "action_plan": f"Request {vendor_name} to align pricing with our target budget.",
             "leverage_points": [
-                engineering_result.get("notes", "Technical gaps identified")[:100],
-                compliance_result.get("notes", "Compliance gaps identified")[:100],
-                "Budget constraints require competitive pricing",
+                lev_eng[:120],
+                compliance_result.get("notes", "Compliance verification recommended")[:120],
+                f"Required total cost is ${budget:,.0f}" if budget else "Competitive pricing is required"
             ],
             "suggested_counter_offer_usd": counter,
             "email_draft": (
                 f"Dear {vendor_name} team, thank you for your proposal. "
-                f"Our technical review has identified areas requiring improvement. "
-                f"We'd like to discuss revised pricing at ${counter:,.0f} to reflect these considerations."
+                "While we appreciate the technical detail, our review identifies a price gap. "
+                f"We'd like to reach an agreement at ${counter:,.0f} to proceed within our project budget."
             )
         }

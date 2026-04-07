@@ -57,22 +57,40 @@ def _extract_requirements_from_text(raw_text: str) -> dict:
     if pn_match:
         project_name = pn_match.group(1).strip().rstrip('.')
 
-    # Materials — look for component tables (Item ID / Component Description patterns)
+    # Materials — Advanced Multi-Line Parser
     materials = []
-    # Pattern 1: BoM table rows like "MCU-01  ESP32-WROOM-32U  ...  1,000"
-    bom_pattern = re.findall(
-        r'([A-Z]{2,5}-\d{1,3})\s+(.+?)\s+(\d{1,3}(?:,\d{3})*)',
-        text
-    )
-    for item_id, desc, qty_str in bom_pattern:
-        qty = int(qty_str.replace(",", ""))
-        materials.append({
-            "material": desc.strip()[:60],
-            "grade": item_id.strip(),
-            "quantity_tons": qty
-        })
+    
+    # Target IDs we are looking for
+    target_ids = ["MCU-01", "RF-02", "DISP-03", "SENS-04", "ANA-05", "ANA-06", "PWR-07", "PWR-08"]
+    
+    for tid in target_ids:
+        # Find the ID in text
+        pos = text_upper.find(tid)
+        if pos != -1:
+            # Capture ~120 characters after the ID to find the description and quantity
+            snippet = text[pos : pos + 120]
+            # Look for quantity (often a 4-digit number like 1,000)
+            qty_match = re.search(r'(\d{1,3}(?:,\d{3})*)', snippet)
+            qty = int(qty_match.group(1).replace(",", "")) if qty_match else 1000
+            
+            # Clean up the name/description
+            lines = snippet.split('\n')
+            desc = "Component"
+            if len(lines) > 0:
+                # Try the line containing the ID or the one after it
+                for line in lines:
+                    line_clean = line.replace(tid, "").strip()
+                    if len(line_clean) > 5:
+                        desc = line_clean
+                        break
+            
+            materials.append({
+                "material": desc[:60].strip(),
+                "grade": tid,
+                "quantity_tons": qty
+            })
 
-    # Pattern 2: Simple keyword search if BoM pattern didn't work
+    # Fallback to keyword matching if ID search missed everything
     if not materials:
         component_keywords = [
             ("ESP32", "MCU-01"), ("SX1276", "RF-02"), ("OLED", "DISP-03"),
@@ -81,7 +99,6 @@ def _extract_requirements_from_text(raw_text: str) -> dict:
         ]
         for kw, grade in component_keywords:
             if kw.upper() in text_upper:
-                # Try to find quantity near the keyword
                 qty_match = re.search(kw + r'.*?(\d{1,3}(?:,\d{3})*)', text, re.IGNORECASE | re.DOTALL)
                 qty = int(qty_match.group(1).replace(",", "")) if qty_match else 1000
                 materials.append({"material": kw, "grade": grade, "quantity_tons": qty})

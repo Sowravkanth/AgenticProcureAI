@@ -92,6 +92,10 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
     budget = company_requirements.get("budget_limit_usd") or 1_000_000
     proposed_price = vendor_proposal.get("proposed_price_usd") or 0
 
+    # Budget Normalization: Detect if budget is per-unit ($15) vs total ($15,000)
+    if 0 < budget < 500:
+        budget = budget * 1000
+
     if proposed_price <= 0:
         price_score = 5.0  # neutral if no price available
     elif proposed_price <= budget:
