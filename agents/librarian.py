@@ -85,14 +85,14 @@ def parse_requirements(raw_text: str) -> dict:
         mats = result.get("required_materials", []) if isinstance(result, dict) else []
         if not mats or len(mats) == 0:
             print("   ⚠️ [Librarian] AI found no materials — running regex fallback...")
-            # Industrial material keywords to look for
-            keywords = ["STEEL", "ALUMINUM", "COPPER", "SILICON", "METRIC TONS", "FABRICATION"]
+            # Industrial material keywords for specific project grades
+            keywords = ["ESP32", "SX1276", "OLED", "TTP223", "PCB", "UNITS", "COMPONENTS"]
             text_upper = raw_text.upper()
             found = []
             for word in keywords:
                 if word in text_upper:
                     # Simple heuristic: find numbers near keywords
-                    pattern = r'(\d+,?\d*)\s*(?:METRIC TONS|TONS|T|KG|LBS)?\s*' + word
+                    pattern = r'(\d+,?\d*)\s*(?:UNITS|PCS)?\s*' + word
                     match = re.search(pattern, text_upper)
                     qty = 0
                     if match:
