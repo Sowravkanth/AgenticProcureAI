@@ -3,10 +3,19 @@ import os
 
 
 # ─── Centralized Model Config ────────────────────────────
-# Use gemini-2.0-flash for speed on parsing/evaluation tasks
-# Use gemini-2.0-flash for complex reasoning (negotiation, scoring justification)
-DEFAULT_MODEL = "gemini-2.0-flash"
-REASONING_MODEL = "gemini-2.0-flash"
+# Active modeling state that can be mutated if rate-limits are hit
+MODEL_STATE = {
+    "current_model": "gemini-2.0-flash",
+    "fallback_model": "gemini-1.5-flash"
+}
+
+def get_active_model() -> str:
+    return MODEL_STATE["current_model"]
+
+def trigger_model_fallback():
+    if MODEL_STATE["current_model"] != MODEL_STATE["fallback_model"]:
+        print(f"   🔄 [System] Rate limit exhausted. Hot-swapping to {MODEL_STATE['fallback_model']}...")
+        MODEL_STATE["current_model"] = MODEL_STATE["fallback_model"]
 
 
 def get_api_key():
@@ -17,12 +26,12 @@ def get_api_key():
     return key
 
 
-def safe_llm_call(func, max_retries=5):
+def safe_llm_call(func, max_retries=6):
     """
-    Wraps an LLM call with exponential backoff retry logic.
+    Wraps an LLM call with exponential backoff retry logic and automatic model swapping.
     Handles 429 (rate limit), 503 (service unavailable), and timeout errors.
     """
-    delays = [5, 10, 20, 30, 60]
+    delays = [5, 10, 20, 30, 45, 60]
 
     for attempt in range(max_retries):
         try:
@@ -37,14 +46,18 @@ def safe_llm_call(func, max_retries=5):
             ])
 
             if is_retryable and attempt < max_retries - 1:
+                # If we fail 3 times on the primary model, swap to backup
+                if attempt == 2 and "429" in error_msg:
+                    trigger_model_fallback()
+                    
                 delay = delays[min(attempt, len(delays) - 1)]
-                print(f"  ⚠️ Retryable error (attempt {attempt+1}/{max_retries}), "
+                print(f"  ⚠️ Retryable error on {get_active_model()} (attempt {attempt+1}/{max_retries}), "
                       f"retrying in {delay}s: {str(e)[:120]}")
                 time.sleep(delay)
             else:
                 raise e
 
-    raise Exception("❌ Failed after all retries")
+    raise Exception(f"❌ Failed after all retries on {get_active_model()}")
 
 
 def extract_content_string(response) -> str:
