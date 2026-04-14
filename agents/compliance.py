@@ -151,7 +151,7 @@ Assess compliance status now.
             for cert in certs:
                 cert_l = str(cert).lower()
                 # Match on keywords from the clause
-                clause_keywords = [kw for kw in clause_l.split() if len(kw) > 2]
+                clause_keywords = [kw for kw in clause_l.split() if len(kw) >= 2]
                 if any(kw in cert_l for kw in clause_keywords):
                     found = True
                     break
