@@ -104,9 +104,8 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
         savings_ratio = 1 - (proposed_price / budget)
         price_score = min(10.0, round(6.0 + savings_ratio * 4.0, 1))
     else:
-        # Over budget — gentler penalty: 5 at budget, down to 0 at 2x budget
-        over_ratio = proposed_price / budget
-        price_score = max(0.0, round(10.0 - over_ratio * 5.0, 1))
+        # Over budget — asymptotic penalty curve so it doesn't bottom out at 0
+        price_score = max(1.0, round(10.0 * (budget / proposed_price) * 0.8, 1))
 
     # Market validation adjustment
     offered_materials = vendor_proposal.get("offered_materials", []) or []
