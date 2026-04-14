@@ -92,20 +92,21 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
     budget = company_requirements.get("budget_limit_usd") or 1_000_000
     proposed_price = vendor_proposal.get("proposed_price_usd") or 0
 
-    # Budget Normalization: Detect if budget is per-unit ($15) vs total ($15,000)
-    if 0 < budget < 500:
+    # NOTE: Budget is already normalized to project total by api.py
+    # Only apply a safety net if budget still looks like a per-unit value
+    if 0 < budget < 100:
         budget = budget * 1000
 
     if proposed_price <= 0:
-        price_score = 5.0  # neutral if no price available
+        price_score = 3.0  # low-ish neutral when price is unknown
     elif proposed_price <= budget:
-        # Under budget is good — scale from 5 (at budget) to 10 (free)
+        # Under budget is good — scale from 6 (at budget) to 10 (free)
         savings_ratio = 1 - (proposed_price / budget)
-        price_score = min(10.0, round(5.0 + savings_ratio * 5.0, 1))
+        price_score = min(10.0, round(6.0 + savings_ratio * 4.0, 1))
     else:
-        # Over budget — penalize proportionally
+        # Over budget — gentler penalty: 5 at budget, down to 0 at 2x budget
         over_ratio = proposed_price / budget
-        price_score = max(0.0, round(10.0 - (over_ratio - 1) * 10.0, 1))
+        price_score = max(0.0, round(10.0 - over_ratio * 5.0, 1))
 
     # Market validation adjustment
     offered_materials = vendor_proposal.get("offered_materials", []) or []

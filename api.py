@@ -208,11 +208,13 @@ def run_pipeline(state: EvaluationState):
                 
                 if is_per_unit:
                     mats = state.requirements.get("required_materials", [])
-                    total_qty = sum(m.get("quantity_tons", 0) for m in mats if isinstance(m, dict))
-                    if total_qty == 0: total_qty = 1000 # Default fallback
+                    # Use max quantity across materials — represents target production volume
+                    # (sum is wrong: it adds up every BOM line, e.g. 8×1000 = 8000)
+                    qtys = [m.get("quantity_tons", 0) for m in mats if isinstance(m, dict) and m.get("quantity_tons", 0) > 0]
+                    target_volume = max(qtys) if qtys else 1000  # Default fallback
                     
                     # Store the normalized total budget
-                    scaled_budget = budget * total_qty
+                    scaled_budget = budget * target_volume
                     state.requirements["budget_limit_usd"] = scaled_budget
                     _log(state, f"📈 Budget normalized: ${budget:,.2f}/unit scaled to project total of ${scaled_budget:,.2f}")
 

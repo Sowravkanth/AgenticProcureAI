@@ -104,20 +104,43 @@ Provide the negotiation strategy JSON.
         # Intelligent fallback: If over budget, target the budget. If under, target 5% less.
         if vendor_price > budget and budget > 0:
             counter = int(budget)
+        elif vendor_price > 0:
+            counter = int(vendor_price * 0.95)
         else:
-            counter = int(vendor_price * 0.96) if vendor_price else 0
+            counter = int(budget * 0.9) if budget else 0
 
-        # Clean up leverage points
+        # Clean up leverage points — full text, no truncation
         lev_eng = engineering_result.get("notes", "Technical gaps identified")
-        # Remove "Rule-based assessment:" and other prefixes
         lev_eng = re.sub(r'^(?:Rule-based assessment:|Engineer:)\s*', '', lev_eng, flags=re.IGNORECASE)
-        
+        lev_comp = compliance_result.get("notes", "Compliance verification recommended")
+        lev_comp = re.sub(r'^(?:Rule-based audit:|Compliance:)\s*', '', lev_comp, flags=re.IGNORECASE)
+
+        # Dynamic action plan based on budget position
+        if vendor_price > budget and budget > 0:
+            gap_pct = round((vendor_price - budget) / budget * 100)
+            action = (f"Negotiate {vendor_name} down from ${vendor_price:,.0f} to our "
+                      f"${budget:,.0f} target — {gap_pct}% price gap to close.")
+        elif vendor_price > 0:
+            action = (f"{vendor_name} quoted ${vendor_price:,.0f} (within budget). "
+                      f"Leverage volume commitment to negotiate a further 5% discount.")
+        else:
+            action = f"Request detailed pricing breakdown from {vendor_name}."
+
+        # Build budget context line
+        if budget and vendor_price:
+            budget_line = (f"Our project budget is ${budget:,.0f}; "
+                          f"vendor quoted ${vendor_price:,.0f}.")
+        elif budget:
+            budget_line = f"Our project budget is ${budget:,.0f}."
+        else:
+            budget_line = "Competitive pricing is required."
+
         return {
-            "action_plan": f"Request {vendor_name} to align pricing with our target budget.",
+            "action_plan": action,
             "leverage_points": [
-                lev_eng[:120],
-                compliance_result.get("notes", "Compliance verification recommended")[:120],
-                f"Required total cost is ${budget:,.0f}" if budget else "Competitive pricing is required"
+                lev_eng,
+                lev_comp,
+                budget_line,
             ],
             "suggested_counter_offer_usd": counter,
             "email_draft": (

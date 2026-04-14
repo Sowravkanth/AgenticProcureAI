@@ -75,7 +75,7 @@ def fix_content(text):
         text = text.replace(old, new)
     return text
 
-# Vendor A: 8/8 components
+# Vendor A: 8/8 components — UL + CE certs only
 VENDOR_A = """
 COMMERCIAL AND TECHNICAL PROPOSAL
 From: Global Electro Components Ltd.
@@ -93,9 +93,12 @@ Line | Part Number | Manufacturer | Qty | Unit Price | Total
 8 | PWR-08: BC547 NPN Transistor | onsemi | 1,000 | $0.08 | $80.00
 
 TOTAL QUOTED PRICE: $11,130.00
+
+CERTIFICATIONS HELD: UL, CE
+Delivery: 4-6 weeks from PO confirmation. FOB Manchester.
 """
 
-# Vendor B: 7/8 components (Missing BC547)
+# Vendor B: 7/8 components (Missing BC547) — RoHS + CE + UL certs
 VENDOR_B = """
 OFFICIAL QUOTATION
 From: Shenzhen FastParts Manufacturing & Trading Co., Ltd.
@@ -111,10 +114,13 @@ Item | Description | Manufacturer | Qty | Unit Price | Ext. Price
 7 | IRF540N Power MOSFET | ST Micro | 1,000 | $0.45 | $450.00
 
 TOTAL QUOTED PRICE: $9,990.00
-(Note: BC547 Transistors currently out of stock)
+(Note: BC547 Transistors currently out of stock. Expected restock Q3 2026.)
+
+CERTIFICATIONS HELD: RoHS, CE, UL
+Delivery: 2-3 weeks ex-works Shenzhen. Air freight available at extra cost.
 """
 
-# Vendor C: 6/8 components (Missing LM358, BC547)
+# Vendor C: 6/8 components (Missing LM358, BC547) — CE only
 VENDOR_C = """
 PROPOSAL FOR POCKETCOMM PROJECT
 From: DigiPrime Electronics India Pvt. Ltd.
@@ -128,9 +134,13 @@ COMPONENT LISTING
 - PWR-07: IRF540N Power MOSFET - $0.60/pc (1,000 units)
 
 TOTAL QUOTED PRICE: $13,500.00
+(Note: LM358 and BC547 not available in current inventory.)
+
+CERTIFICATIONS HELD: CE
+Delivery: 5-7 weeks. Ex-works Mumbai.
 """
 
-# Vendor D: 8/8 components (Full industrial grade)
+# Vendor D: 8/8 components (Full industrial grade) — UL + ANSI + CE
 VENDOR_D = """
 TECHNICAL QUOTATION: REF ARW-2026-009
 From: Arrow-Tech Solutions UK Ltd.
@@ -147,43 +157,52 @@ Line | Material | Grade | Qty | Unit Price | Total
 8 | BC547 NPN Transistor | TO-92 | 1,000 | $0.09 | $90.00
 
 TOTAL QUOTED PRICE: $13,650.00
+
+CERTIFICATIONS HELD: UL, ANSI, CE
+Delivery: 3-5 weeks. DDP UK warehouse.
 """
 
-# Vendor E: 7/8 components (Missing OLED)
+# Vendor E: 7/8 components (Missing OLED) — RoHS + UL
 VENDOR_E = """
 PROCUREMENT RESPONSE: GULF-NEXUS-0044
 From: Gulf-Nexus General Trading LLC (Dubai)
 
 QUOTED ITEMS
-- ESP32-WROOM-32U (16MB) @ $3.85
-- Semtech SX1276 Transceiver @ $4.40
-- TTP223 Capacitive Touch Module @ $0.35
-- LM358 Operational Amplifier @ $0.18
-- 10k NTC Thermistor @ $0.14
-- IRF540N Power MOSFET @ $0.52
-- BC547 NPN Transistor @ $0.07
+- ESP32-WROOM-32U (16MB) @ $3.85 (qty 1,000)
+- Semtech SX1276 Transceiver @ $4.40 (qty 1,000)
+- TTP223 Capacitive Touch Module @ $0.35 (qty 1,000)
+- LM358 Operational Amplifier @ $0.18 (qty 1,000)
+- 10k NTC Thermistor @ $0.14 (qty 1,000)
+- IRF540N Power MOSFET @ $0.52 (qty 1,000)
+- BC547 NPN Transistor @ $0.07 (qty 1,000)
 
 TOTAL QUOTED PRICE: $9,510.00
-(Note: OLED Display to be quoted separately)
+(Note: 0.96" OLED Display not currently available. Will be quoted separately.)
+
+CERTIFICATIONS HELD: RoHS, UL
+Delivery: 2-4 weeks. FOB Jebel Ali, Dubai.
 """
 
-# Vendor F: 8/8 components (High quality)
+# Vendor F: 8/8 components (High quality) — ISO 14001 + RoHS + UL + CE
 VENDOR_F = """
 MASTER SERVICE AGREEMENT & QUOTATION
 From: Apex Global Components
 
 1. BILL OF MATERIALS (BOM)
-- MCU: ESP32-WROOM-32U (16MB) (qty 1,000)
-- RF: Semtech SX1276 Transceiver (qty 1,000)
-- DISPLAY: 0.96" OLED Display (qty 1,000)
-- TOUCH: TTP223 Capacitive Touch Module (qty 1,000)
-- OPAMP: LM358 Operational Amplifier (qty 1,000)
-- THERMAL: 10k NTC Thermistor (qty 1,000)
-- FET: IRF540N Power MOSFET (qty 1,000)
-- BJT: BC547 NPN Transistor (qty 1,000)
+- MCU-01: ESP32-WROOM-32U (16MB) - $3.30/pc (qty 1,000) - $3,300.00
+- RF-02: Semtech SX1276 Transceiver - $4.00/pc (qty 1,000) - $4,000.00
+- DISP-03: 0.96" OLED Display - $2.10/pc (qty 1,000) - $2,100.00
+- SENS-04: TTP223 Capacitive Touch Module - $0.32/pc (qty 1,000) - $320.00
+- ANA-05: LM358 Operational Amplifier - $0.18/pc (qty 1,000) - $180.00
+- ANA-06: 10k NTC Thermistor - $0.12/pc (qty 1,000) - $120.00
+- PWR-07: IRF540N Power MOSFET - $0.48/pc (qty 1,000) - $480.00
+- PWR-08: BC547 NPN Transistor - $0.07/pc (qty 1,000) - $70.00
 
-TOTAL QUOTED PRICE: $12,500.00
-Certification: RoHS, ISO 14001, conflict-mineral compliant.
+TOTAL QUOTED PRICE: $10,570.00
+
+CERTIFICATIONS HELD: ISO 14001, RoHS, UL, CE
+All components are conflict-mineral compliant per Dodd-Frank Act.
+Delivery: 3-4 weeks. DDP to your specified warehouse.
 """
 
 def main():

@@ -86,7 +86,7 @@ export default function Results() {
                                         <div>
                                             <div style={{ fontSize: 12.5, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>{v.negotiation_strategy.action_plan}</div>
                                             <ul style={{ paddingLeft: 16, margin: '8px 0 0 0' }}>
-                                                {v.negotiation_strategy.leverage_points?.slice(0, 2).map((pt, j) => (
+                                                {v.negotiation_strategy.leverage_points?.slice(0, 3).map((pt, j) => (
                                                     <li key={j} style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 4 }}>{pt}</li>
                                                 ))}
                                             </ul>

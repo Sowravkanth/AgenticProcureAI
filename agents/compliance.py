@@ -142,16 +142,17 @@ Assess compliance status now.
 
         # Rule-based fallback: check certifications against requirements
         vendor_certs_lower = " ".join(str(c).lower() for c in certs)
-        clauses_lower = [str(c).lower() for c in our_clauses]
 
         matched_clauses = []
         missing_clauses = []
         for clause in our_clauses:
             clause_l = str(clause).lower()
-            # Check if any cert matches this clause
             found = False
             for cert in certs:
-                if any(kw in str(cert).lower() for kw in clause_l.split()[:3]):
+                cert_l = str(cert).lower()
+                # Match on keywords from the clause
+                clause_keywords = [kw for kw in clause_l.split() if len(kw) > 2]
+                if any(kw in cert_l for kw in clause_keywords):
                     found = True
                     break
             if found:
@@ -159,30 +160,37 @@ Assess compliance status now.
             else:
                 missing_clauses.append(clause)
 
-        # Also check for well-known certs
         cert_count = len(certs)
-        has_iso = "9001" in vendor_certs_lower
-        has_env = "14001" in vendor_certs_lower
-        has_rohs = "rohs" in vendor_certs_lower
+        total_clauses = len(our_clauses) if our_clauses else 1
+        match_ratio = len(matched_clauses) / total_clauses
 
-        if cert_count >= 3 or (has_iso and len(matched_clauses) > 0):
+        matched_str = ", ".join(str(c) for c in matched_clauses) if matched_clauses else "None"
+        missing_str = ", ".join(str(c) for c in missing_clauses) if missing_clauses else "None"
+        certs_str = ", ".join(str(c) for c in certs) if certs else "None declared"
+
+        if match_ratio >= 0.75 or cert_count >= 4:
             status = "Pass"
-            notes = (f"Rule-based audit: Vendor holds {cert_count} certifications "
-                    f"({', '.join(str(c) for c in certs[:4])}). "
-                    f"Matches {len(matched_clauses)}/{len(our_clauses)} required compliance clauses.")
+            notes = (f"Vendor holds {cert_count} certification(s): {certs_str}. "
+                    f"Matches {len(matched_clauses)}/{total_clauses} required compliance clauses "
+                    f"({matched_str}). Full compliance verification recommended before award.")
+        elif match_ratio >= 0.25 or cert_count >= 2:
+            status = "Flagged"
+            notes = (f"Vendor holds {cert_count} certification(s): {certs_str}. "
+                    f"Matches {len(matched_clauses)}/{total_clauses} required clauses ({matched_str}). "
+                    f"Missing: {missing_str}. "
+                    f"Partial compliance — vendor must supplement missing certifications before contract.")
         elif cert_count >= 1:
             status = "Flagged"
-            notes = (f"Rule-based audit: Vendor holds {cert_count} certification(s) "
-                    f"({', '.join(str(c) for c in certs[:3])}). "
-                    f"Missing: {', '.join(str(c) for c in missing_clauses[:3])}. "
-                    f"Partial compliance — further review recommended.")
+            notes = (f"Vendor holds only {cert_count} certification: {certs_str}. "
+                    f"Missing {len(missing_clauses)} required clauses: {missing_str}. "
+                    f"Significant compliance gaps — remediation plan required.")
         else:
-            status = "Flagged"
-            notes = (f"Rule-based audit: No certifications could be verified from the proposal. "
-                    f"Required clauses: {', '.join(str(c) for c in our_clauses[:3])}. "
-                    f"Manual compliance verification needed.")
+            status = "Fail"
+            notes = (f"No certifications could be verified from the proposal. "
+                    f"Required clauses: {missing_str}. "
+                    f"Vendor cannot proceed without proof of compliance.")
 
-        print(f"   -> [Compliance] ✓ Rule-based result: {status}")
+        print(f"   -> [Compliance] ✓ Rule-based result: {status} ({len(matched_clauses)}/{total_clauses} matched)")
         return {"status": status, "notes": notes}
 
 
