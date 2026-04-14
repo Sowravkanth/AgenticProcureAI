@@ -296,7 +296,7 @@ async def system_info():
     req_path = os.path.join("data", "requirements", "Company_Requirements.pdf")
     has_requirements = os.path.exists(req_path)
 
-    vendor_dir = "vendor_proposals"
+    vendor_dir = os.path.join("data", "vendor_proposals")
     vendors = []
     if os.path.isdir(vendor_dir):
         for fname in sorted(os.listdir(vendor_dir)):
@@ -333,7 +333,7 @@ async def upload_vendor(file: UploadFile = File(...)):
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Only PDF files are accepted")
 
-    vendor_dir = "vendor_proposals"
+    vendor_dir = os.path.join("data", "vendor_proposals")
     os.makedirs(vendor_dir, exist_ok=True)
 
     dest = os.path.join(vendor_dir, file.filename)
@@ -346,7 +346,7 @@ async def upload_vendor(file: UploadFile = File(...)):
 @app.delete("/api/upload/vendor/{filename}")
 async def delete_vendor(filename: str):
     """Remove a vendor proposal."""
-    path = os.path.join("vendor_proposals", filename)
+    path = os.path.join("data", "vendor_proposals", filename)
     if os.path.exists(path):
         os.remove(path)
         return {"status": "ok"}
@@ -366,7 +366,7 @@ async def start_evaluation(body: StartRequest = StartRequest()):
 
     req_text = extract_text_from_pdf(req_path)
 
-    vendor_dir = "vendor_proposals"
+    vendor_dir = os.path.join("data", "vendor_proposals")
     vendor_files = []
     if os.path.isdir(vendor_dir):
         for fname in sorted(os.listdir(vendor_dir)):
@@ -375,7 +375,7 @@ async def start_evaluation(body: StartRequest = StartRequest()):
                 vendor_files.append((name, os.path.join(vendor_dir, fname)))
 
     if not vendor_files:
-        raise HTTPException(400, "No vendor proposals found in vendor_proposals/")
+        raise HTTPException(400, f"No vendor proposals found in {vendor_dir}/")
 
     eval_id = str(uuid.uuid4())[:8]  # type: ignore
     state = EvaluationState(eval_id)

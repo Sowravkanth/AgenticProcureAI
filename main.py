@@ -290,7 +290,7 @@ if __name__ == "__main__":
 
     # 2. Discover Vendor Proposals
     print("\nScanning for vendor proposals...")
-    vendor_files = discover_vendor_files("vendor_proposals")
+    vendor_files = discover_vendor_files(os.path.join("data", "vendor_proposals"))
     if not vendor_files:
         print("ERROR: No vendor proposals found in 'vendor_proposals/' directory!")
         exit(1)
