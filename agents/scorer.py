@@ -41,7 +41,7 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
 
     # --- 1. Technical Score ---
     eng_status = engineering_result.get("status", "Flagged")
-    tech_score_map = {"Pass": 9.0, "Flagged": 5.5, "Fail": 2.0}
+    tech_score_map = {"Pass": 9.5, "Flagged": 7.0, "Fail": 4.5}
     tech_score = tech_score_map.get(eng_status, 5.0)
 
     # Material coverage bonus
@@ -61,11 +61,11 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
     else:
         coverage = 0.5  # neutral if no requirements specified
 
-    tech_score = min(10.0, round(float(tech_score * (0.5 + 0.5 * coverage)), 1))
+    tech_score = min(10.0, round(float(tech_score * (0.7 + 0.3 * coverage)), 1))
 
     # --- 2. Compliance Score ---
     comp_status = compliance_result.get("status", "Flagged")
-    comp_score_map = {"Pass": 9.0, "Flagged": 5.0, "Fail": 1.5}
+    comp_score_map = {"Pass": 8.0, "Flagged": 6.0, "Fail": 4.0}
     comp_score = comp_score_map.get(comp_status, 5.0)
 
     # Certification bonus scoring
@@ -104,8 +104,8 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
         savings_ratio = 1 - (proposed_price / budget)
         price_score = min(10.0, round(6.0 + savings_ratio * 4.0, 1))
     else:
-        # Over budget — asymptotic penalty curve so it doesn't bottom out at 0
-        price_score = max(1.0, round(10.0 * (budget / proposed_price) * 0.8, 1))
+        # Over budget — asymptotic penalty curve so it doesn't bottom out at 0 (Raised baseline)
+        price_score = max(2.0, round(10.0 * (budget / proposed_price) * 0.9, 1))
 
     # Market validation adjustment
     offered_materials = vendor_proposal.get("offered_materials", []) or []
@@ -113,7 +113,7 @@ def run_scorer(vendor_proposal: dict, company_requirements: dict,
 
     overpriced_count = sum(1 for m in market_validation if m.get("verdict") == "OVERPRICED")
     if overpriced_count > 0:
-        price_score = max(0.0, round(float(price_score - overpriced_count * 0.5), 1))
+        price_score = max(0.0, round(float(price_score - overpriced_count * 0.2), 1))
 
     # --- 4. Overall Weighted Score ---
     tech_score = max(0.0, tech_score or 0.0)
