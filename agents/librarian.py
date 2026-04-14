@@ -69,8 +69,11 @@ def _extract_requirements_from_text(raw_text: str) -> dict:
         if pos != -1:
             # Capture ~120 characters after the ID to find the description and quantity
             snippet = text[pos : pos + 120]
-            # Look for quantity (often a 4-digit number like 1,000)
-            qty_match = re.search(r'(\d{1,3}(?:,\d{3})*)', snippet)
+            # Look for quantity (often a standalone number, or a number > 99 with commas)
+            qty_match = re.search(r'(?m)^([\d,]+)$', snippet)
+            if not qty_match:
+                qty_match = re.search(r'(?<!-)\b([1-9]\d{0,2}(?:,\d{3})+|[1-9]\d{2,})\b', snippet)
+            
             qty = int(qty_match.group(1).replace(",", "")) if qty_match else 1000
             
             # Clean up the name/description
@@ -99,7 +102,7 @@ def _extract_requirements_from_text(raw_text: str) -> dict:
         ]
         for kw, grade in component_keywords:
             if kw.upper() in text_upper:
-                qty_match = re.search(kw + r'.*?(\d{1,3}(?:,\d{3})*)', text, re.IGNORECASE | re.DOTALL)
+                qty_match = re.search(kw + r'.*?(?<!-)\b([1-9]\d{0,2}(?:,\d{3})+|[1-9]\d{2,})\b', text, re.IGNORECASE | re.DOTALL)
                 qty = int(qty_match.group(1).replace(",", "")) if qty_match else 1000
                 materials.append({"material": kw, "grade": grade, "quantity_tons": qty})
 
